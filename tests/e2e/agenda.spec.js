@@ -627,7 +627,7 @@ test.describe('controle do dia', () => {
     })
     const first = examples(page).first()
     await button(first, /faltou/).click()
-    await expect(page.getByRole('alert')).toContainText('não foi salva')
+    await expect(page.getByRole('alert')).toContainText('Não deu para confirmar a mudança')
     await expect(first).toContainText(/Faltou\s*Desfazer/)
     await expect(summary(page)).toContainText('1 falta')
   })
@@ -655,7 +655,7 @@ test.describe('controle do dia', () => {
 
     release()
     await expect(page.getByRole('alert')).toContainText(
-      `A mudança das ${await timeOf(first)} não foi salva. A agenda está fora do ar agora.`,
+      `Não deu para confirmar a mudança das ${await timeOf(first)}. A agenda está fora do ar agora.`,
     )
     await expect(first).toHaveText(/Exemplo\s*Atendido\s*Faltou\s*$/)
     await expect(first).toHaveAttribute('aria-busy', 'false')
@@ -796,5 +796,52 @@ test.describe('controle do dia', () => {
       })
       expect(covered).toBe(false)
     }
+
+    // Passando pelas setas, chega aos barbeiros
+    for (const name of ['Dia anterior', 'Carlos', 'Pedro', 'João']) {
+      await page.keyboard.press('Shift+Tab')
+      if (name === 'Dia anterior') await page.keyboard.press('Shift+Tab')
+      const focused = page.getByRole('main').getByRole('button', { name })
+      await expect(focused).toBeFocused()
+      const header = await page.locator('.header-floating').boundingBox()
+      expect((await focused.boundingBox()).y).toBeGreaterThanOrEqual(header.y + header.height)
+    }
+  })
+
+  test('usuário apagado com a tela aberta: some o que era do anterior', async ({ page }) => {
+    const [day] = openPair()
+    await openDay(page, day)
+    const [first, second] = await examples(page).all()
+    await button(first, /faltou/).click()
+    await expect(button(first, /^Desfazer/)).toBeEnabled()
+    sql(`delete from auth.users where id = '${visitors[0]}';`)
+
+    await button(second, /faltou/).click()
+    await expect(first).toHaveText(/Atendido\s*Faltou\s*$/)
+    await expect(second).toContainText(/Faltou\s*Desfazer/)
+    await expect(summary(page)).toContainText('1 falta')
+    expect(visitors).toHaveLength(2)
+  })
+
+  test('tela aberta de um dia para o outro: o toque leva ao dia que vale', async ({ page }) => {
+    const [day, nextDay] = openPair()
+    await page.clock.setFixedTime(new Date(`${day}T13:00:00Z`))
+    await openDay(page, day)
+    // O banco não está nesse dia: as respostas são as que ele daria no dia seguinte
+    const answer = (message) => (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 400, json: { code: 'P0001', message } })
+        : route.continue()
+    await page.route(SET_MARK, answer('NOT_FOUND'))
+    await page.route(AGENDA, (route) =>
+      route.request().postDataJSON()?.p_day === day
+        ? answer('INVALID_SLOT')(route)
+        : route.continue(),
+    )
+    await page.clock.setFixedTime(new Date(`${nextDay}T13:00:00Z`))
+
+    await button(examples(page).first(), /faltou/).click()
+    await expectChoice(page, ownBarber().name.split(' ')[0], nextDay)
+    await expectExamples(page, ownBarber().id, nextDay)
   })
 })

@@ -114,14 +114,16 @@ const hasSession = async (client) => {
 
 let signingIn = null
 
-// Sem sessão, cria o usuário anônimo. Dois pedidos ao mesmo tempo dividem o mesmo login.
+// Sem sessão, cria o usuário anônimo e devolve true. Dois pedidos ao mesmo tempo
+// dividem o mesmo login.
 const ensureSession = async (client) => {
-  if (await hasSession(client)) return
+  if (await hasSession(client)) return false
   signingIn ??= client.auth.signInAnonymously().finally(() => {
     signingIn = null
   })
   const { error } = await signingIn
   if (error) throw toBookingError(error)
+  return true
 }
 
 // A limpeza de 7 dias apaga o usuário, mas a sessão continua no aparelho: larga
@@ -233,12 +235,14 @@ export const getDayAgenda = (professionalId, day) =>
     }),
   )
 
-// As duas mudam só o que este visitante vê, e repetir não muda nada
+// As duas mudam só o que este visitante vê, e repetir não muda nada. Devolvem true
+// se foi preciso criar outro usuário: o que havia na tela era do anterior.
 const change = (name, params) =>
   runOperation((client, signal) =>
     withFreshSession(client, async () => {
-      await ensureSession(client)
+      const isNewVisitor = await ensureSession(client)
       await send(client.rpc(name, params).abortSignal(signal))
+      return isNewVisitor
     }),
   )
 
@@ -248,7 +252,7 @@ export const setMark = (bookingId, status) =>
 
 export const setBlock = async (professionalId, startsAt, blocked) => {
   try {
-    await change('set_block', {
+    return await change('set_block', {
       p_professional: professionalId,
       p_starts_at: startsAt,
       p_blocked: blocked,

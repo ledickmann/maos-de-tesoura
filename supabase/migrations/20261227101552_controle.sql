@@ -86,6 +86,8 @@ exception
       raise exception 'NOT_FOUND';
     end if;
     raise exception 'NO_SESSION';
+  when deadlock_detected then
+    raise exception 'NOT_FOUND';
 end;
 $$;
 
@@ -388,6 +390,13 @@ language plpgsql
 set search_path = ''
 as $$
 begin
+  -- Trava os usuários antes de apagar qualquer coisa. Espera quem está gravando
+  -- agora, para o último delete ver o que acabou de ser gravado; e segue a ordem
+  -- de quem marca (usuário, depois agendamento), que ao contrário daria deadlock.
+  perform 1 from auth.users u
+  where u.created_at < p_now - interval '7 days'
+  for update;
+
   delete from public.bookings
   where not is_example and created_at < p_now - interval '7 days';
   delete from public.visitor_marks where created_at < p_now - interval '7 days';
@@ -396,12 +405,6 @@ begin
   -- Vale para qualquer usuário, não só os anônimos: o site não tem contas, e
   -- quem chamar a API à mão pode pôr um e-mail na própria sessão. Sem isto,
   -- esse e-mail ficaria guardado para sempre.
-  -- A trava espera quem está gravando agora. Sem ela, o delete abaixo não
-  -- veria o que acabou de ser gravado e o apagaria junto com o usuário.
-  perform 1 from auth.users u
-  where u.created_at < p_now - interval '7 days'
-  for update;
-
   delete from auth.users u
   where u.created_at < p_now - interval '7 days'
     and not exists (select 1 from public.bookings b where b.visitor_id = u.id)

@@ -214,8 +214,17 @@ const refresh = async () => {
   const current = ++lastLoad
   const savesBefore = saves
   const { professional, day } = choice.value
-  const agenda = await getDayAgenda(professional.id, day).catch(() => null)
-  if (!agenda || current !== lastLoad) return
+  let agenda
+  try {
+    agenda = await getDayAgenda(professional.id, day)
+  } catch (reason) {
+    // A tela ficou aberta de um dia para o outro: este dia não está mais na agenda
+    if (current === lastLoad && reason.code === 'INVALID_SLOT') {
+      open(professional.id, currentWorkday())
+    }
+    return
+  }
+  if (current !== lastLoad) return
   // Uma mudança feita enquanto isso pode faltar nesta resposta
   if (saves !== savesBefore) {
     outdated = true
@@ -257,26 +266,30 @@ const save = async (row, change, send, spoken) => {
   saving += 1
 
   let onScreen
-  let failed = false
+  let stale = false
   try {
-    await Promise.all([send(), new Promise((resolve) => setTimeout(resolve, DOUBLE_TAP_MS))])
+    const doubleTap = new Promise((resolve) => setTimeout(resolve, DOUBLE_TAP_MS))
+    const [isNewVisitor] = await Promise.all([send(), doubleTap])
+    stale = isNewVisitor
     onScreen = replaceRow(pending, changed)
   } catch (reason) {
     onScreen = replaceRow(pending, row)
     announcement.value = ''
     notificationStore.removeNotification(errorNotice)
-    errorNotice = notificationStore.showError(
-      `A mudança das ${localTime(row.startsAt)} não foi salva. ${reason.message}`,
-      { duration: 8000 },
-    )
-    failed = true
+    // Sem resposta, não dá para saber: o banco pode ter gravado
+    const what =
+      reason.code === 'OFFLINE'
+        ? `Não deu para confirmar a mudança das ${localTime(row.startsAt)}.`
+        : `A mudança das ${localTime(row.startsAt)} não foi salva.`
+    errorNotice = notificationStore.showError(`${what} ${reason.message}`, { duration: 8000 })
+    stale = true
   }
   saving -= 1
 
-  // Se falhou, a lista pode estar velha, ou o banco gravou e só a resposta se perdeu.
-  // Quem saiu e voltou pode ter recebido a lista de antes da gravação.
+  // Depois de uma falha, vale o que está no banco. Quem saiu e voltou pode ter
+  // recebido a lista de antes da gravação.
   const sameDay = route.name === 'agenda' && choiceKey.value === key
-  if (sameDay && (failed || !onScreen)) outdated = true
+  if (sameDay && (stale || !onScreen)) outdated = true
   refreshIfOutdated()
 }
 
@@ -378,6 +391,8 @@ h1 {
   color: var.$text-primary;
   font-weight: 600;
   cursor: pointer;
+  // Pelo teclado, de volta do fim da lista, o botão não para atrás do header
+  scroll-margin-top: calc(#{var.$header-height} + 1rem);
   transition:
     border-color var.$duration-fast var.$ease,
     background-color var.$duration-fast var.$ease;
