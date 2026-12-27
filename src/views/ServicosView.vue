@@ -23,7 +23,7 @@
 
           <p class="card-description">{{ service.description }}</p>
 
-          <div v-if="service.expanded" class="card-details">
+          <div v-if="expanded[service.id]" class="card-details">
             <div class="details-content">
               <h3>O que inclui:</h3>
               <ul class="service-includes">
@@ -43,19 +43,22 @@
           <div class="card-actions">
             <button
               class="btn details-button"
-              @click="toggleDetails(service)"
-              :aria-expanded="service.expanded"
+              @click="toggleDetails(service.id)"
+              :aria-expanded="!!expanded[service.id]"
             >
               <i
-                :class="service.expanded ? 'fas fa-chevron-up' : 'fas fa-chevron-down'"
+                :class="expanded[service.id] ? 'fas fa-chevron-up' : 'fas fa-chevron-down'"
                 aria-hidden="true"
               ></i>
-              {{ service.expanded ? 'Ver Menos' : 'Ver Detalhes' }}
+              {{ expanded[service.id] ? 'Ver Menos' : 'Ver Detalhes' }}
             </button>
-            <button class="btn btn--primary book-button" @click="handleBookingAlert">
+            <router-link
+              :to="{ path: '/booking', query: { servico: service.id } }"
+              class="btn btn--primary book-button"
+            >
               <i class="fas fa-calendar-plus" aria-hidden="true"></i>
               Agendar Agora
-            </button>
+            </router-link>
           </div>
         </div>
       </div>
@@ -92,147 +95,25 @@
       <div class="cta-section">
         <h2>Pronto para transformar seu visual?</h2>
         <p>Agende agora mesmo e experimente nossos serviços premium.</p>
-        <button @click="handleBookingAlert" class="btn btn--primary btn--lg cta-button">
+        <router-link to="/booking" class="btn btn--primary btn--lg cta-button">
           <i class="fas fa-calendar-check" aria-hidden="true"></i>
           Ver Horários Disponíveis
-        </button>
+        </router-link>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { storeToRefs } from 'pinia'
-import { useBookingStore } from '@/stores/booking'
-import { useNotificationStore } from '@/stores/notification'
-import { useServicesStore } from '@/stores/services'
-import LoadingSpinner from '@/components/LoadingSpinner.vue'
+import { ref } from 'vue'
+import { services } from '@/data/catalog'
 import { formatPrice } from '@/utils/format'
 
-const router = useRouter()
-const bookingStore = useBookingStore()
-const notificationStore = useNotificationStore()
+// Cards com os detalhes abertos, pelo id do serviço
+const expanded = ref({})
 
-const isBooking = ref(null)
-
-// Usar os serviços do store, mas com dados expandidos para a página
-const services = ref([
-  {
-    id: 1,
-    name: 'Corte Masculino',
-    duration: 30,
-    price: 25.0,
-    description:
-      'Corte tradicional masculino com tesoura ou máquina, lavagem e finalização profissional.',
-    includes: [
-      'Consultoria personalizada',
-      'Lavagem com produtos premium',
-      'Corte com tesoura ou máquina',
-      'Finalização com pomada ou cera',
-      'Orientações de cuidado',
-    ],
-    benefits:
-      'Nossos mestres barbeiros criam o corte perfeito que combina com seu estilo e formato de rosto, garantindo um resultado profissional que dura mais tempo.',
-    expanded: false,
-  },
-  {
-    id: 2,
-    name: 'Barba',
-    duration: 20,
-    price: 15.0,
-    description:
-      'Aparar e modelar barba com precisão, usando técnicas profissionais e produtos especializados.',
-    includes: [
-      'Análise do formato do rosto',
-      'Alinhamento e modelagem',
-      'Uso de navalha profissional',
-      'Hidratação com óleos especiais',
-      'Finalização com balm aromático',
-    ],
-    benefits:
-      'Deixe sua barba com aspecto profissional, macia e saudável. Nossos produtos especiais garantem hidratação e um aroma incrível.',
-    expanded: false,
-  },
-  {
-    id: 3,
-    name: 'Corte + Barba',
-    duration: 45,
-    price: 35.0,
-    description: 'Combo completo com corte de cabelo e design de barba para um visual harmonioso.',
-    includes: [
-      'Corte de cabelo completo',
-      'Design de barba personalizado',
-      'Lavagem e tratamento',
-      'Produtos premium',
-      'Orientação de manutenção',
-      'Desconto especial no combo',
-    ],
-    benefits:
-      'A combinação perfeita para um visual impecável. Economize tempo e dinheiro com nosso pacote mais popular.',
-    expanded: false,
-  },
-  {
-    id: 4,
-    name: 'Sobrancelha',
-    duration: 15,
-    price: 10.0,
-    description: 'Design de sobrancelha masculina com técnicas precisas para realçar o olhar.',
-    includes: [
-      'Análise do formato ideal',
-      'Remoção de pelos excessivos',
-      'Alinhamento profissional',
-      'Finalização com gel fixador',
-      'Dicas de manutenção',
-    ],
-    benefits:
-      'Sobrancelhas bem feitas fazem toda a diferença no visual masculino, proporcionando um olhar mais marcante e expressivo.',
-    expanded: false,
-  },
-])
-
-const toggleDetails = (service) => {
-  service.expanded = !service.expanded
-}
-
-const handleBookingAlert = () => {
-  notificationStore.showInfo('Função Não implementada')
-}
-
-const bookService = async (service) => {
-  try {
-    isBooking.value = service.id
-
-    // Simular delay para melhor UX
-    await new Promise((resolve) => setTimeout(resolve, 500))
-
-    // Definir o serviço no store usando a estrutura correta
-    const bookingService = {
-      id: service.id,
-      name: service.name,
-      duration: service.duration,
-      price: service.price,
-      description: service.description,
-    }
-
-    bookingStore.setService(bookingService)
-
-    // Mostrar feedback de sucesso
-    notificationStore.showSuccess(`Serviço "${service.name}" selecionado! Redirecionando...`)
-
-    // Redirect após um pequeno delay
-    setTimeout(() => {
-      router.push('/booking')
-    }, 800)
-  } catch (error) {
-    notificationStore.showError('Erro ao selecionar serviço. Tente novamente.')
-    console.error('Service selection error:', error)
-  } finally {
-    setTimeout(() => {
-      isBooking.value = null
-    }, 1000)
-  }
+const toggleDetails = (id) => {
+  expanded.value[id] = !expanded.value[id]
 }
 </script>
 

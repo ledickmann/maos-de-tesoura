@@ -1,3 +1,4 @@
+import './utils/oldBrowsers'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import './assets/styles/main.scss'

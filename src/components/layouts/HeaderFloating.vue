@@ -1,51 +1,38 @@
 <template>
   <!-- Componente de Header Flutuante, que permanecerá fixo no topo da página com navegação responsiva -->
-  <header :class="['header-floating', { scrolled }]">
+  <header :class="['header-floating', { scrolled }]" @click="onHeaderClick">
     <nav class="toolbar">
       <div class="logo">
-        <a href="#" @click="navigateToSection('home')" class="nav-link-logo">
+        <router-link to="/" class="nav-link-logo" @click="closeMobileMenu">
           <span class="logo-line">Mãos de</span>
           <span class="logo-line highlight">Tesoura</span>
-        </a>
+        </router-link>
       </div>
       <div class="menu">
-        <template v-for="(item, index) in menuItems" :key="index">
-          <!-- Item com ação personalizada (Home) -->
-          <a
-            v-if="item.action"
-            href="#"
-            @click="item.action"
-            class="nav-link"
-            :class="{ 'router-link-active': $route.path === '/' }"
-          >
-            {{ item.label }}
-          </a>
-          <router-link v-else :to="item.to" class="nav-link">
-            {{ item.label }}
-          </router-link>
-        </template>
+        <router-link v-for="item in menuItems" :key="item.to" :to="item.to" class="nav-link">
+          {{ item.label }}
+        </router-link>
       </div>
       <div id="menu-mobile" class="mobile-menu" :class="{ active: mobileMenuOpen }">
-        <template v-for="(item, index) in menuItems" :key="`mobile-${index}`">
-          <a
-            v-if="item.action"
-            href="#"
-            @click="item.action"
-            class="mobile-nav-link"
-            :class="{ 'router-link-active': $route.path === '/' }"
-          >
-            {{ item.label }}
-          </a>
-          <router-link v-else :to="item.to" class="mobile-nav-link" @click="closeMobileMenu">
-            {{ item.label }}
-          </router-link>
-        </template>
-        <button @click="handleBooking" class="btn btn--primary mobile-btn-accent">
+        <router-link
+          v-for="item in menuItems"
+          :key="item.to"
+          :to="item.to"
+          class="mobile-nav-link"
+          @click="closeMobileMenu"
+        >
+          {{ item.label }}
+        </router-link>
+        <router-link
+          to="/booking"
+          class="btn btn--primary mobile-btn-accent"
+          @click="closeMobileMenu"
+        >
           Agendar Horário
-        </button>
+        </router-link>
       </div>
       <div class="action-button">
-        <button @click="handleBooking" class="btn btn--primary btn-accent">Agendar Horário</button>
+        <router-link to="/booking" class="btn btn--primary btn-accent">Agendar Horário</router-link>
       </div>
       <button
         ref="menuToggle"
@@ -61,17 +48,16 @@
       </button>
     </nav>
   </header>
+  <!-- Fora do header: o backdrop-filter prenderia o véu ao tamanho dele -->
+  <div v-if="mobileMenuOpen" class="menu-veil" @click="closeMobileMenu"></div>
 </template>
 
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { useNotificationStore } from '@/stores/notification'
+import { useRoute } from 'vue-router'
 
-const router = useRouter()
 const route = useRoute()
 
-const notificationStore = useNotificationStore()
 const scrollY = ref(0)
 const mobileMenuOpen = ref(false)
 const menuToggle = ref(null)
@@ -97,43 +83,13 @@ const onKeydown = (event) => {
   }
 }
 
+// O cabeçalho fica por cima do véu: tocar no espaço vazio dele também é tocar fora
+const onHeaderClick = (event) => {
+  if (!event.target.closest('a, button, .mobile-menu')) closeMobileMenu()
+}
+
 // Fecha o menu quando a rota muda (inclusive pelo botão voltar)
 watch(() => route.fullPath, closeMobileMenu)
-
-const handleBooking = () => {
-  router.push('/booking')
-  closeMobileMenu()
-}
-
-// Rolagem suave, exceto com prefers-reduced-motion
-const scrollBehavior = () =>
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
-
-// Navegação suave para seções da home
-const navigateToSection = (sectionId) => {
-  closeMobileMenu()
-
-  const doScroll = () => {
-    if (sectionId === 'home') {
-      window.scrollTo({ top: 0, behavior: scrollBehavior() })
-    } else {
-      const element = document.getElementById(sectionId)
-      if (element) {
-        const headerHeight = 100
-        const elementPosition = element.offsetTop - headerHeight
-        window.scrollTo({ top: elementPosition, behavior: scrollBehavior() })
-      }
-    }
-  }
-
-  if (router.currentRoute.value.path !== '/') {
-    router.push('/').then(() => {
-      setTimeout(doScroll, 100)
-    })
-  } else {
-    doScroll()
-  }
-}
 
 onMounted(() => {
   window.addEventListener('scroll', updateScroll)
@@ -146,10 +102,11 @@ onBeforeUnmount(() => {
 })
 
 const menuItems = [
-  { label: 'Home', action: () => navigateToSection('home') },
+  { label: 'Home', to: '/' },
   { label: 'Serviços', to: '/servicos' },
   { label: 'Sobre', to: '/about' },
   { label: 'Contato', to: '/contato' },
+  { label: 'Meus horários', to: '/meus-horarios' },
 ]
 </script>
 
@@ -228,8 +185,14 @@ const menuItems = [
   font-family: var.$font-family-secondary;
   font-weight: bold;
 
+  // Os cinco itens cabem em uma linha desde 969px
+  @include mx.down(var.$bp-xl) {
+    gap: 0.5rem;
+  }
+
   .nav-link {
     text-decoration: none;
+    white-space: nowrap;
     color: var.$text-secondary;
     font-size: 1.1rem;
     padding: 0.5rem 1rem;
@@ -240,6 +203,11 @@ const menuItems = [
       transform var.$duration-base var.$ease;
     text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.5);
     position: relative;
+
+    @include mx.down(var.$bp-xl) {
+      padding-inline: 0.5rem;
+      font-size: 1rem;
+    }
 
     &:hover {
       color: var.$text-accent;
@@ -259,6 +227,7 @@ const menuItems = [
 
   .btn-accent {
     padding: 0.75rem 1.5rem;
+    white-space: nowrap;
     box-shadow: var.$shadow-accent;
 
     &:hover {
@@ -300,6 +269,10 @@ const menuItems = [
   top: var.$header-height-mobile;
   left: 0;
   right: 0;
+  // Com o celular deitado, o menu é mais alto que a tela
+  max-height: calc(100vh - #{var.$header-height-mobile});
+  max-height: calc(100dvh - #{var.$header-height-mobile});
+  overflow-y: auto;
   background: var.$primary;
   backdrop-filter: blur(20px);
   flex-direction: column;
@@ -336,6 +309,20 @@ const menuItems = [
   .mobile-btn-accent {
     padding: 1rem 2rem;
     margin-top: 1rem;
+  }
+}
+
+// Recebe o toque fora do menu, que assim só fecha e não aciona o que está embaixo.
+// Some junto com o menu quando a janela alarga.
+.menu-veil {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: var.$z-menu;
+  background: rgba(var.$primary, 0.5);
+
+  @include mx.down(var.$bp-lg) {
+    display: block;
   }
 }
 

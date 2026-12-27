@@ -19,9 +19,9 @@
       </div>
 
       <div class="card-actions">
-        <button @click="handleBooking" class="btn btn--outline-light banner-btn">
+        <router-link to="/booking" class="btn btn--outline-light banner-btn">
           Agende um Horário
-        </button>
+        </router-link>
       </div>
     </div>
   </div>
@@ -29,16 +29,10 @@
 
 <script setup>
 import { ref } from 'vue'
-import { useNotificationStore } from '@/stores/notification'
 import LineComponent from './LineComponent.vue'
 import bannerImg from '@/assets/images/barber-banner.jpg'
 
 const bannerImage = ref(bannerImg)
-const notificationStore = useNotificationStore()
-
-const handleBooking = () => {
-  notificationStore.showInfo('Função Não implementada')
-}
 </script>
 
 <style scoped lang="scss">

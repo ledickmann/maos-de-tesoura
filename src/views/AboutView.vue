@@ -9,17 +9,18 @@
       <div class="hero-content">
         <h1 class="hero-title">Nossa História</h1>
         <p class="hero-subtitle">Mais de 16 anos dedicados à arte da barbearia clássica</p>
+        <ExampleTag compact>Números de exemplo</ExampleTag>
         <div class="hero-stats">
           <div class="stat-item">
-            <span class="stat-number">16+</span>
+            <span class="stat-number">{{ stats.years }}</span>
             <span class="stat-label">Anos de Tradição</span>
           </div>
           <div class="stat-item">
-            <span class="stat-number">5000+</span>
+            <span class="stat-number">{{ stats.clients }}</span>
             <span class="stat-label">Clientes Satisfeitos</span>
           </div>
           <div class="stat-item">
-            <span class="stat-number">10+</span>
+            <span class="stat-number">{{ stats.professionals }}</span>
             <span class="stat-label">Profissionais</span>
           </div>
         </div>
@@ -79,20 +80,21 @@
           </div>
 
           <div class="story-stats">
+            <p class="stats-caption"><ExampleTag compact>Números de exemplo</ExampleTag></p>
             <div class="stat-card">
-              <div class="stat-number">10+</div>
+              <div class="stat-number">{{ stats.years }}</div>
               <div class="stat-label">Anos de Experiência</div>
             </div>
             <div class="stat-card">
-              <div class="stat-number">5000+</div>
+              <div class="stat-number">{{ stats.clients }}</div>
               <div class="stat-label">Clientes Satisfeitos</div>
             </div>
             <div class="stat-card">
-              <div class="stat-number">3</div>
+              <div class="stat-number">{{ stats.professionals }}</div>
               <div class="stat-label">Profissionais Especialistas</div>
             </div>
             <div class="stat-card">
-              <div class="stat-number">98%</div>
+              <div class="stat-number">{{ stats.satisfaction }}</div>
               <div class="stat-label">Satisfação dos Clientes</div>
             </div>
           </div>
@@ -109,7 +111,7 @@
         </p>
 
         <div class="team-grid">
-          <div v-for="member in teamMembers" :key="member.id" class="team-card">
+          <div v-for="member in professionals" :key="member.id" class="team-card">
             <div class="member-photo">
               <img
                 :src="member.photo"
@@ -187,10 +189,10 @@
             masculino.
           </p>
           <div class="cta-buttons">
-            <button @click="handleBookingAlert" class="btn btn--primary btn--lg cta-btn">
+            <router-link to="/booking" class="btn btn--primary btn--lg cta-btn">
               <i class="fas fa-calendar-plus" aria-hidden="true"></i>
               Agendar Horário
-            </button>
+            </router-link>
             <router-link to="/contato" class="btn btn--outline btn--lg cta-btn">
               <i class="fas fa-map-marker-alt" aria-hidden="true"></i>
               Nos Visite
@@ -203,46 +205,9 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { useNotificationStore } from '@/stores/notification'
+import { professionals, stats } from '@/data/catalog'
+import ExampleTag from '@/components/ExampleTag.vue'
 import bannerImage from '@/assets/images/banner-about-img.jpg'
-import cardImage from '@/assets/images/image-1-card.jpg'
-
-const notificationStore = useNotificationStore()
-
-const handleBookingAlert = () => {
-  notificationStore.showInfo('Função Não implementada')
-}
-
-const teamMembers = ref([
-  {
-    id: 1,
-    name: 'João Silva',
-    role: 'Barbeiro Master',
-    photo: cardImage,
-    description:
-      'Fundador da Mãos de Tesoura, com mais de 15 anos de experiência. Especialista em cortes clássicos e modernos.',
-    specialties: ['Cortes Clássicos', 'Barbas Tradicionais', 'Consultoria de Estilo'],
-  },
-  {
-    id: 2,
-    name: 'Pedro Santos',
-    role: 'Barbeiro Sênior',
-    photo: cardImage,
-    description:
-      'Formado pela escola de barbearia tradicional, Pedro é conhecido por sua precisão e atenção aos detalhes.',
-    specialties: ['Cortes Modernos', 'Design de Barba', 'Tratamentos Capilares'],
-  },
-  {
-    id: 3,
-    name: 'Carlos Oliveira',
-    role: 'Barbeiro Especialista',
-    photo: cardImage,
-    description:
-      'Jovem talento com grande paixão pela arte da barbearia. Sempre atualizado com as últimas tendências.',
-    specialties: ['Cortes Jovens', 'Estilos Contemporâneos', 'Sobrancelha Masculina'],
-  },
-])
 </script>
 
 <style scoped lang="scss">
@@ -270,6 +235,11 @@ const teamMembers = ref([
   @include mx.down(var.$bp-md) {
     height: 80vh;
     min-height: 500px;
+  }
+
+  // Em telas baixas, o título não fica embaixo do header fixo
+  @include mx.down(var.$bp-sm) {
+    padding-top: var.$header-height-mobile;
   }
 }
 
@@ -348,7 +318,7 @@ const teamMembers = ref([
   display: flex;
   justify-content: center;
   gap: 3rem;
-  margin-top: 2rem;
+  margin-top: 1.5rem;
 
   @include mx.down(var.$bp-md) {
     gap: 2rem;
@@ -494,6 +464,11 @@ const teamMembers = ref([
   }
 }
 
+.stats-caption {
+  flex-basis: 100%;
+  text-align: center;
+}
+
 // Texto $primary sobre o laranja, sem opacidade: 6,26:1 no início do gradiente e 4,99:1 no fim
 .stat-card {
   background: var.$gradient-primary;
@@ -511,6 +486,7 @@ const teamMembers = ref([
 
   @include mx.down(var.$bp-md) {
     flex: 1 1 calc(50% - 0.75rem);
+    padding: 2rem 0.75rem;
   }
 
   .stat-number {
@@ -518,6 +494,10 @@ const teamMembers = ref([
     font-weight: 700;
     font-family: var.$font-family-primary;
     margin-bottom: 0.5rem;
+
+    @include mx.down(var.$bp-sm) {
+      font-size: 2rem;
+    }
   }
 
   .stat-label {

@@ -1,0 +1,24 @@
+# Consulta o banco 4 vezes por dia, para o plano gratuito do Supabase não pausar
+# o projeto por falta de uso, e avisa se algo parou. Falhar aqui manda e-mail.
+# Só roda na main. O GitHub desliga tarefas agendadas depois de 60 dias sem
+# atividade no repositório: para religar, Actions → esta tarefa → Enable workflow.
+name: Manter acordado
+
+on:
+  schedule:
+    - cron: '23 3,9,15,21 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  consulta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Consultar o banco
+        run: node scripts/consultar-banco.mjs

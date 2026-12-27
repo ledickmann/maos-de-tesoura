@@ -329,7 +329,7 @@ Fecham o que a sessão anterior deixou em aberto:
       - depois: **nenhum** nas 3 larguras.
     - **Captura a 768:** redes sociais e bloco de contato centralizados, como os títulos (antes, alinhados à esquerda). Os links ficaram com um pouco mais de respiro (24px de altura mínima).
     - **Links e acessibilidade:**
-      - `tel:+5547555555555` e `mailto:devluksjs@gmail.com` com a classe `.contact-link`, no mesmo estilo dos links;
+      - `tel:+5547555555555` e `mailto:(e-mail removido)` com a classe `.contact-link`, no mesmo estilo dos links;
       - `rel="noopener noreferrer"` nos 3 links externos;
       - `aria-hidden` nos 10 ícones.
     - **Títulos:** `h3`/`h4` viraram `h2`, com o mesmo estilo. As regras já fixavam tamanho, peso e margem, e todos ficam um nível abaixo do `h1` da página.

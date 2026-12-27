@@ -16,7 +16,7 @@
             </p>
             <div class="social-links">
               <a
-                href="https://github.com/ldickmann"
+                :href="GITHUB_URL"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="social-link github"
@@ -33,23 +33,14 @@
               >
                 <i class="fab fa-linkedin-in" aria-hidden="true"></i>
               </a>
-              <a
-                href="https://wa.me/5547555555555"
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
                 class="social-link whatsapp"
                 aria-label="WhatsApp"
+                @click="showDemoNotice('o WhatsApp')"
               >
                 <i class="fab fa-whatsapp" aria-hidden="true"></i>
-              </a>
-              <a
-                href="#"
-                class="social-link instagram"
-                aria-label="Instagram"
-                @click="showNotImplemented"
-              >
-                <i class="fab fa-instagram" aria-hidden="true"></i>
-              </a>
+              </button>
             </div>
           </div>
 
@@ -57,15 +48,13 @@
           <div class="footer-section">
             <h2>Links Rápidos</h2>
             <ul class="footer-links">
-              <li>
-                <router-link :to="{ path: '/', hash: '#home' }" @click="scrollToTop"
-                  >Home</router-link
-                >
-              </li>
-              <li><router-link to="/servicos" @click="scrollToTop">Serviços</router-link></li>
-              <li><router-link to="/about" @click="scrollToTop">Sobre Nós</router-link></li>
-              <li><router-link to="/contato" @click="scrollToTop">Contato</router-link></li>
-              <li><router-link to="/booking" @click="scrollToTop">Agendamento</router-link></li>
+              <li><router-link to="/">Home</router-link></li>
+              <li><router-link to="/servicos">Serviços</router-link></li>
+              <li><router-link to="/about">Sobre Nós</router-link></li>
+              <li><router-link to="/contato">Contato</router-link></li>
+              <li><router-link to="/booking">Agendamento</router-link></li>
+              <li><router-link to="/meus-horarios">Meus horários</router-link></li>
+              <li><router-link to="/agenda">Lado do barbeiro (demonstração)</router-link></li>
             </ul>
           </div>
 
@@ -73,10 +62,11 @@
           <div class="footer-section">
             <h2>Nossos Serviços</h2>
             <ul class="footer-links">
-              <li><a href="#" @click="selectService(1)">Corte de Cabelo</a></li>
-              <li><a href="#" @click="selectService(2)">Barba + Bigode</a></li>
-              <li><a href="#" @click="selectService(3)">Combo Completo</a></li>
-              <li><a href="#" @click="selectService(4)">Sobrancelha</a></li>
+              <li v-for="service in services" :key="service.id">
+                <router-link :to="{ path: '/booking', query: { servico: service.id } }">
+                  {{ service.name }}
+                </router-link>
+              </li>
             </ul>
           </div>
 
@@ -94,8 +84,16 @@
               <div class="contact-item">
                 <i class="fas fa-phone" aria-hidden="true"></i>
                 <div>
-                  <p><a href="tel:+5547555555555" class="contact-link">(47) 55555-5555</a></p>
-                  <small>Segunda a Sábado</small>
+                  <p>
+                    <button
+                      type="button"
+                      class="contact-link"
+                      @click="showDemoNotice('o telefone')"
+                    >
+                      (00) 00000-0000
+                    </button>
+                  </p>
+                  <small>Seg-Sex: 9h às 19h<br />Sáb: 8h às 17h</small>
                 </div>
               </div>
               <div class="contact-item">
@@ -109,9 +107,9 @@
                 <i class="fas fa-envelope" aria-hidden="true"></i>
                 <div>
                   <p>
-                    <a href="mailto:devluksjs@gmail.com" class="contact-link"
-                      >devluksjs@gmail.com</a
-                    >
+                    <button type="button" class="contact-link" @click="showDemoNotice('o e-mail')">
+                      contato@exemplo.com
+                    </button>
                   </p>
                 </div>
               </div>
@@ -129,27 +127,36 @@
             <h2>Fique por Dentro das Novidades</h2>
             <p>Receba ofertas especiais, dicas de cuidados e novidades da barbearia</p>
           </div>
-          <form @submit.prevent="subscribeNewsletter" class="newsletter-form">
+          <form
+            ref="newsletterForm"
+            novalidate
+            class="newsletter-form"
+            @submit.prevent="subscribeNewsletter"
+          >
             <div class="input-group">
               <label for="newsletter-email" class="sr-only">Seu e-mail</label>
               <input
                 id="newsletter-email"
+                ref="newsletterInput"
                 type="email"
                 v-model="emailNewsletter"
                 placeholder="Seu melhor email"
-                required
                 class="form-input form-input--dark newsletter-input"
+                :class="{ error: newsletterError }"
+                :aria-invalid="!!newsletterError"
+                :aria-describedby="newsletterError ? 'newsletter-error' : undefined"
+                @input="newsletterReply = ''"
               />
-              <button
-                type="submit"
-                class="btn btn--primary newsletter-btn"
-                :disabled="isSubscribing"
-              >
-                <i v-if="isSubscribing" class="fas fa-spinner fa-spin" aria-hidden="true"></i>
-                <i v-else class="fas fa-paper-plane" aria-hidden="true"></i>
-                {{ isSubscribing ? 'Enviando...' : 'Inscrever' }}
+              <button type="submit" class="btn btn--primary newsletter-btn">
+                <i class="fas fa-paper-plane" aria-hidden="true"></i>
+                Inscrever
               </button>
             </div>
+            <p v-if="newsletterError" id="newsletter-error" class="form-error" role="alert">
+              {{ newsletterError }}
+            </p>
+            <!-- Sempre montado, para o leitor de tela anunciar a resposta quando ela aparece -->
+            <p class="newsletter-reply" role="status">{{ newsletterReply }}</p>
           </form>
         </div>
       </div>
@@ -162,11 +169,19 @@
           <div class="copyright">
             <p>&copy; {{ currentYear }} Mãos de Tesoura. Todos os direitos reservados.</p>
           </div>
-          <div class="footer-bottom-links">
-            <a href="#" @click.prevent="openModal('privacy')">Política de Privacidade</a>
-            <a href="#" @click.prevent="openModal('terms')">Termos de Uso</a>
-            <a href="#" @click.prevent="openModal('cookies')">Cookies</a>
-          </div>
+          <p class="footer-invite">
+            Site de demonstração.
+            <a
+              :href="inviteLinks.main.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="footer-bottom-link"
+              >Quer algo assim para o seu negócio?<span class="sr-only">
+                (abre em outra aba)</span
+              ></a
+            >
+          </p>
+          <router-link to="/privacidade" class="footer-bottom-link">Privacidade</router-link>
         </div>
       </div>
     </div>
@@ -174,97 +189,38 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import { useRouter } from 'vue-router'
-import { useBookingStore } from '@/stores/booking'
-import { useNotificationStore } from '@/stores/notification'
+import { ref, computed, nextTick } from 'vue'
+import { useDemoNotice } from '@/composables/useDemoNotice'
+import { getInviteLinks, GITHUB_URL } from '@/config/links'
+import { services } from '@/data/catalog'
+import { validateEmail } from '@/utils/validation'
 
-const router = useRouter()
-const bookingStore = useBookingStore()
-const notificationStore = useNotificationStore()
+const showDemoNotice = useDemoNotice()
+const inviteLinks = getInviteLinks()
 
 const emailNewsletter = ref('')
-const isSubscribing = ref(false)
+const newsletterForm = ref(null)
+const newsletterInput = ref(null)
+const newsletterError = ref('')
+const newsletterReply = ref('')
 
 const currentYear = computed(() => new Date().getFullYear())
 
-// Newsletter subscription
 const subscribeNewsletter = async () => {
-  try {
-    isSubscribing.value = true
+  newsletterReply.value = ''
+  newsletterError.value = validateEmail(emailNewsletter.value)
 
-    // Validar email
-    if (!emailNewsletter.value || !emailNewsletter.value.includes('@')) {
-      throw new Error('Email inválido')
-    }
-
-    // Simular envio
-    await new Promise((resolve) => setTimeout(resolve, 1500))
-
-    notificationStore.showSuccess('Inscrição realizada com sucesso! Obrigado por se juntar a nós.')
+  if (newsletterError.value) {
+    newsletterInput.value.focus()
+  } else {
     emailNewsletter.value = ''
-  } catch (error) {
-    notificationStore.showError(error.message || 'Erro ao realizar inscrição. Tente novamente.')
-  } finally {
-    isSubscribing.value = false
+    newsletterReply.value =
+      'Demonstração: seu e-mail não foi enviado nem guardado. Num site real, você receberia as novidades da barbearia.'
   }
-}
 
-// Select service and redirect
-const selectService = (serviceId) => {
-  const services = [
-    {
-      id: 1,
-      name: 'Corte de Cabelo',
-      duration: 30,
-      price: 25.0,
-      description: 'Corte de cabelo masculino com finalização.',
-    },
-    {
-      id: 2,
-      name: 'Barba + Bigode',
-      duration: 25,
-      price: 20.0,
-      description: 'Design e cuidados para barba e bigode.',
-    },
-    {
-      id: 3,
-      name: 'Combo Completo',
-      duration: 45,
-      price: 35.0,
-      description: 'Combo completo para um visual harmonioso.',
-    },
-    {
-      id: 4,
-      name: 'Sobrancelha',
-      duration: 15,
-      price: 10.0,
-      description: 'Design de sobrancelha masculina.',
-    },
-  ]
-
-  const service = services.find((s) => s.id === serviceId)
-  if (service) {
-    bookingStore.setService(service)
-    router.push('/booking').then(() => {
-      window.scrollTo(0, 0)
-    })
-  }
-}
-
-// Open modal (placeholder) - apenas para funcionalidades que precisam de backend
-const openModal = (type) => {
-  notificationStore.showWarning(`Função não implementada: ${type}`)
-}
-
-// Show not implemented alert - para funcionalidades que precisam de backend
-const showNotImplemented = () => {
-  notificationStore.showWarning('Função não implementada')
-}
-
-const scrollToTop = () => {
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
+  // O texto aparece embaixo do campo, que pode estar na borda da tela
+  await nextTick()
+  newsletterForm.value.scrollIntoView({ block: 'nearest' })
 }
 </script>
 
@@ -364,7 +320,9 @@ const scrollToTop = () => {
     transition:
       transform var.$duration-base var.$ease,
       box-shadow var.$duration-base var.$ease;
+    border: none;
     text-decoration: none;
+    cursor: pointer;
 
     &.github {
       background: #333;
@@ -372,10 +330,6 @@ const scrollToTop = () => {
 
     &.linkedin {
       background: #0077b5;
-    }
-
-    &.instagram {
-      background: linear-gradient(135deg, #e4405f, #c13584);
     }
 
     &.whatsapp {
@@ -454,12 +408,17 @@ const scrollToTop = () => {
       line-height: 1.4;
     }
 
-    // Telefone e e-mail: mesmo estilo dos links do rodapé
+    // Telefone e e-mail: mesmo estilo dos links do rodapé. A área de toque tem 44px,
+    // e as margens negativas mantêm o espaço de 24px na página.
     .contact-link {
       display: inline-flex;
       align-items: center;
-      min-height: 24px;
+      min-height: 44px;
+      margin: -10px 0;
+      border: none;
+      background: none;
       color: inherit;
+      cursor: pointer;
       text-decoration: none;
       transition: color var.$duration-base var.$ease;
 
@@ -526,6 +485,20 @@ const scrollToTop = () => {
   .newsletter-btn {
     white-space: nowrap;
   }
+
+  // O vermelho de .form-error dá só 3,08:1 sobre esta faixa
+  .form-error {
+    color: var.$secondary;
+  }
+
+  .newsletter-reply {
+    color: var.$accent-light;
+    line-height: 1.5;
+
+    &:not(:empty) {
+      margin-top: 0.75rem;
+    }
+  }
 }
 
 // Footer Bottom
@@ -539,11 +512,33 @@ const scrollToTop = () => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 0.5rem 1.5rem;
 
-  @media (max-width: 768px) {
+  // Os três só cabem em uma linha na tela larga
+  @include mx.down(var.$bp-lg) {
     flex-direction: column;
-    gap: 1rem;
     text-align: center;
+  }
+
+  .footer-invite {
+    color: var.$text-on-dark-subtle;
+    font-size: 0.9rem;
+
+    // Um embaixo do outro, o alvo alto do link já separa a frase de Privacidade
+    @include mx.down(var.$bp-lg) {
+      margin: 0.5rem 0 -0.5rem;
+    }
+
+    // Discreto, mas com cara de link no meio da frase
+    .footer-bottom-link {
+      color: var.$text-on-dark-muted;
+      text-decoration: underline;
+      text-underline-offset: 0.25em;
+
+      &:hover {
+        color: var.$secondary;
+      }
+    }
   }
 
   .copyright {
@@ -554,29 +549,19 @@ const scrollToTop = () => {
     }
   }
 
-  .footer-bottom-links {
-    display: flex;
-    gap: 2rem;
+  .footer-bottom-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 0.5rem;
+    margin: 0 -0.5rem; // o alvo cresce sem sair do alinhamento
+    color: var.$text-on-dark-subtle;
+    text-decoration: none;
+    font-size: 0.9rem;
+    transition: color var.$duration-base var.$ease;
 
-    @media (max-width: 480px) {
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-
-    a {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 24px;
-      color: var.$text-on-dark-subtle;
-      text-decoration: none;
-      font-size: 0.9rem;
-      transition: color var.$duration-base var.$ease;
-      cursor: pointer;
-
-      &:hover {
-        color: var.$secondary;
-      }
+    &:hover {
+      color: var.$secondary;
     }
   }
 }

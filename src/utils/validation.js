@@ -2,63 +2,30 @@
  * Sistema de validação para formulários
  */
 
-export const validateBooking = (bookingData) => {
+export const INVALID_NAME_MESSAGE = 'Digite um nome de 2 a 40 letras.'
+
+// O único texto que a pessoa digita ao agendar. O resto vem de botões.
+export const validateBooking = ({ name }) => {
   const errors = {}
 
-  // Validar serviço
-  if (!bookingData.service) {
-    errors.service = 'Por favor, selecione um serviço'
-  }
-
-  // Validar profissional
-  if (!bookingData.professional) {
-    errors.professional = 'Por favor, selecione um profissional'
-  }
-
-  // Validar data
-  if (!bookingData.date) {
-    errors.date = 'Por favor, selecione uma data'
-  } else {
-    const selectedDate = new Date(bookingData.date)
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-
-    if (selectedDate < today) {
-      errors.date = 'A data não pode ser no passado'
-    }
-
-    // Verificar se não é domingo
-    if (selectedDate.getDay() === 0) {
-      errors.date = 'Não atendemos aos domingos'
-    }
-  }
-
-  // Validar horário
-  if (!bookingData.time) {
-    errors.time = 'Por favor, selecione um horário'
-  }
-
-  // Validar dados do cliente
-  if (!bookingData.clientName || bookingData.clientName.trim().length < 2) {
-    errors.clientName = 'Nome deve ter pelo menos 2 caracteres'
-  }
-
-  if (!bookingData.clientPhone) {
-    errors.clientPhone = 'Telefone é obrigatório'
-  } else if (!/^\(\d{2}\)\s\d{4,5}-\d{4}$/.test(bookingData.clientPhone)) {
-    errors.clientPhone = 'Formato de telefone inválido. Use: (11) 99999-9999'
-  }
-
-  if (!bookingData.clientEmail) {
-    errors.clientEmail = 'Email é obrigatório'
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(bookingData.clientEmail)) {
-    errors.clientEmail = 'Email inválido'
+  // Espaços a mais não contam, como na função do banco
+  const { length } = [...name.trim().replace(/\s+/g, ' ')]
+  if (length < 2 || length > 40) {
+    errors.name = INVALID_NAME_MESSAGE
   }
 
   return {
     isValid: Object.keys(errors).length === 0,
     errors,
   }
+}
+
+export const MESSAGE_MAX_LENGTH = 500
+
+// Devolve o texto do erro, ou vazio quando o e-mail serve
+export const validateEmail = (email) => {
+  if (!email) return 'Email é obrigatório'
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? '' : 'Email inválido'
 }
 
 export const validateContact = (contactData) => {
@@ -68,14 +35,19 @@ export const validateContact = (contactData) => {
     errors.name = 'Nome deve ter pelo menos 2 caracteres'
   }
 
-  if (!contactData.email) {
-    errors.email = 'Email é obrigatório'
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactData.email)) {
-    errors.email = 'Email inválido'
+  const emailError = validateEmail(contactData.email)
+  if (emailError) {
+    errors.email = emailError
+  }
+
+  if (!contactData.subject) {
+    errors.subject = 'Escolha um assunto'
   }
 
   if (!contactData.message || contactData.message.trim().length < 10) {
     errors.message = 'Mensagem deve ter pelo menos 10 caracteres'
+  } else if (contactData.message.length > MESSAGE_MAX_LENGTH) {
+    errors.message = `Mensagem deve ter no máximo ${MESSAGE_MAX_LENGTH} caracteres`
   }
 
   return {

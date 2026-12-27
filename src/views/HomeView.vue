@@ -13,31 +13,25 @@
           <p>Descubra os melhores tratamentos para o homem moderno</p>
         </div>
 
-        <!-- Enquanto carrega, a grade mantém a altura dos cards para a página não pular -->
-        <div class="services-grid" :class="{ 'services-grid--loading': isLoading }">
-          <LoadingSpinner v-if="isLoading" message="Carregando serviços..." />
-          <template v-else>
-            <div
-              v-for="service in featuredServices"
-              :key="service.id"
-              class="service"
-              @click="selectService(service)"
-            >
-              <div class="service-icon">
-                <i :class="service.icon" aria-hidden="true"></i>
-              </div>
-              <h3>{{ service.name }}</h3>
-              <p class="service-description">{{ service.description }}</p>
-              <div class="service-details">
-                <span class="duration">{{ service.duration }} min</span>
-                <span class="price">{{ formatPrice(service.price) }}</span>
-              </div>
-              <button @click="handleBookingAlert" class="btn btn--primary service-btn">
-                <i class="fas fa-calendar" aria-hidden="true"></i>
-                Agendar
-              </button>
+        <div class="services-grid">
+          <div v-for="service in featuredServices" :key="service.id" class="service">
+            <div class="service-icon">
+              <i :class="service.icon" aria-hidden="true"></i>
             </div>
-          </template>
+            <h3>{{ service.name }}</h3>
+            <p class="service-description">{{ service.description }}</p>
+            <div class="service-details">
+              <span class="duration">{{ service.duration }} min</span>
+              <span class="price">{{ formatPrice(service.price) }}</span>
+            </div>
+            <router-link
+              :to="{ path: '/booking', query: { servico: service.id } }"
+              class="btn btn--primary service-btn"
+            >
+              <i class="fas fa-calendar" aria-hidden="true"></i>
+              Agendar
+            </router-link>
+          </div>
         </div>
 
         <div class="section-cta">
@@ -51,7 +45,7 @@
       <div class="container">
         <div class="about-grid">
           <div class="about-content">
-            <span class="section-tag">Desde 2009</span>
+            <ExampleTag class="section-tag">Desde 2009</ExampleTag>
             <h2>Tradição e Qualidade</h2>
             <p class="lead">
               Há mais de 16 anos dedicados à arte da barbearia clássica, combinando técnicas
@@ -89,17 +83,22 @@
               loading="lazy"
             />
             <div class="stats-overlay">
+              <p class="stats-caption"><ExampleTag compact>Números de exemplo</ExampleTag></p>
               <div class="stat-item">
-                <span class="stat-number">3000+</span>
+                <span class="stat-number">{{ stats.clients }}</span>
                 <span class="stat-label">Clientes</span>
               </div>
               <div class="stat-item">
-                <span class="stat-number">16+</span>
+                <span class="stat-number">{{ stats.years }}</span>
                 <span class="stat-label">Anos</span>
               </div>
               <div class="stat-item">
-                <span class="stat-number">96%</span>
+                <span class="stat-number">{{ stats.satisfaction }}</span>
                 <span class="stat-label">Satisfação</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-number">{{ stats.professionals }}</span>
+                <span class="stat-label">Profissionais</span>
               </div>
             </div>
           </div>
@@ -116,7 +115,7 @@
         </div>
 
         <div class="team-grid">
-          <div v-for="member in teamMembers" :key="member.id" class="team-card">
+          <div v-for="member in professionals" :key="member.id" class="team-card">
             <div class="member-photo">
               <img
                 :src="member.photo"
@@ -152,8 +151,9 @@
     <section class="testimonials">
       <div class="container">
         <div class="section-header">
+          <ExampleTag class="section-tag" />
           <h2>O que Nossos Clientes Dizem</h2>
-          <p>Depoimentos reais de quem confia no nosso trabalho</p>
+          <p>Depoimentos de exemplo, para mostrar como ficaria</p>
         </div>
 
         <div class="testimonials-grid">
@@ -191,19 +191,18 @@
           <h2>Pronto para Renovar seu Visual?</h2>
           <p>Agende agora mesmo e experimente nossos serviços premium</p>
           <div class="cta-actions">
-            <button @click="handleBookingAlert" class="btn btn--on-accent btn--lg">
+            <router-link to="/booking" class="btn btn--on-accent btn--lg">
               <i class="fas fa-calendar-check" aria-hidden="true"></i>
               Agendar Horário
-            </button>
-            <a
-              href="https://wa.me/5511987654321"
+            </router-link>
+            <button
+              type="button"
               class="btn btn--whatsapp btn--lg"
-              target="_blank"
-              rel="noopener noreferrer"
+              @click="showDemoNotice('o WhatsApp')"
             >
               <i class="fab fa-whatsapp" aria-hidden="true"></i>
               WhatsApp
-            </a>
+            </button>
           </div>
         </div>
       </div>
@@ -212,52 +211,22 @@
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
-import { useBookingStore } from '@/stores/booking'
-import { useNotificationStore } from '@/stores/notification'
-import { useServicesStore } from '@/stores/services'
 import { useContentStore } from '@/stores/content'
+import { services, professionals, stats } from '@/data/catalog'
+import { useDemoNotice } from '@/composables/useDemoNotice'
 import BannerComponent from '@/components/BannerComponent.vue'
-import LoadingSpinner from '@/components/LoadingSpinner.vue'
+import ExampleTag from '@/components/ExampleTag.vue'
 import { formatPrice } from '@/utils/format'
 
 // Importar as imagens
 import barberBannerImg from '@/assets/images/barber-banner.jpg'
 
-const router = useRouter()
-const bookingStore = useBookingStore()
-const notificationStore = useNotificationStore()
-
-// Stores de conteúdo
-const servicesStore = useServicesStore()
-const { services, isLoading } = storeToRefs(servicesStore)
-
-const contentStore = useContentStore()
-const { teamMembers, testimonials } = storeToRefs(contentStore)
+const { testimonials } = storeToRefs(useContentStore())
+const showDemoNotice = useDemoNotice()
 
 // Apenas 3 serviços em destaque na home
-const featuredServices = computed(() => services.value.slice(0, 3))
-
-// Selecionar serviço e redirecionar
-const selectService = (service) => {
-  bookingStore.setService(service)
-  notificationStore.showSuccess(`Serviço "${service.name}" selecionado!`)
-  router.push('/booking')
-}
-
-// Função para emitir alert de função não implementada
-const handleBookingAlert = () => {
-  notificationStore.showInfo('Função Não implementada')
-}
-
-// Carregar dados ao montar o componente
-onMounted(() => {
-  if (services.value.length === 0) {
-    servicesStore.fetchServices()
-  }
-})
+const featuredServices = services.slice(0, 3)
 </script>
 
 <style scoped lang="scss">
@@ -266,6 +235,10 @@ onMounted(() => {
 
 .container {
   @include mx.container;
+}
+
+.section-tag {
+  margin-bottom: 1rem;
 }
 
 // Section Headers
@@ -320,35 +293,10 @@ onMounted(() => {
   @media (min-width: 1025px) and (max-width: 1200px) {
     justify-content: space-evenly;
   }
-
-  // Enquanto os serviços carregam, reserva a altura da grade pronta (3 cards do mock),
-  // medida em cada layout. Entre 968 e 1099px as descrições quebram de outro jeito e
-  // sobra uma diferença de até 57px.
-  &--loading {
-    justify-content: flex-start; // spinner no topo; as margens auto dele centralizam na horizontal
-    align-items: flex-start;
-    min-height: 458.5625px; // 3 por linha
-
-    // a 968px ainda cabem 3 cards (3 × 280px + 2 × 32px = 904px de contêiner)
-    @include mx.down(var.$bp-lg - 1px) {
-      min-height: 949.125px; // 2 linhas
-    }
-
-    @include mx.down(var.$bp-md - 1px) {
-      min-height: 1423.6875px; // empilhados
-    }
-
-    @include mx.down(var.$bp-sm) {
-      min-height: 1510.6875px; // empilhados, com duração e preço em coluna
-    }
-
-    .loading-container {
-      width: 100%;
-    }
-  }
 }
 
-// Coluna flex: duração, preço e botão ficam alinhados na base de todos os cards
+// Coluna flex: duração, preço e botão ficam alinhados na base de todos os cards.
+// Sem efeito de "levantar": só o botão é clicável.
 .service {
   display: flex;
   flex-direction: column;
@@ -356,46 +304,11 @@ onMounted(() => {
   padding: 2rem;
   border-radius: var.$radius-2xl;
   box-shadow: var.$shadow-md;
-  transition:
-    transform 0.4s var.$ease,
-    box-shadow 0.4s var.$ease,
-    border-color 0.4s var.$ease;
-  cursor: pointer;
   text-align: center;
   flex: 1;
   min-width: 280px;
   max-width: 350px;
   border: 1px solid rgba(var.$secondary, 0.1);
-  position: relative;
-  overflow: hidden;
-
-  // Barra superior animada
-  &::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 4px;
-    background: var.$gradient-primary;
-    transform: scaleX(0);
-    transition: transform var.$duration-base var.$ease;
-  }
-
-  &:hover {
-    transform: translateY(-10px);
-    box-shadow: var.$shadow-lg;
-    border-color: rgba(var.$secondary, 0.3);
-
-    &::before {
-      transform: scaleX(1);
-    }
-
-    .service-icon {
-      transform: scale(1.1);
-      box-shadow: 0 8px 25px rgba(var.$secondary, 0.3);
-    }
-  }
 
   @include mx.down(var.$bp-md - 1px) {
     width: 100%;
@@ -412,9 +325,6 @@ onMounted(() => {
     align-items: center;
     justify-content: center;
     margin: 0 auto 2rem;
-    transition:
-      transform var.$duration-base var.$ease,
-      box-shadow var.$duration-base var.$ease;
     box-shadow: 0 4px 15px rgba(var.$secondary, 0.2);
 
     i {
@@ -504,18 +414,6 @@ onMounted(() => {
   flex: 1;
   min-width: 300px;
 
-  // Texto escuro sobre o laranja: 6,26:1
-  .section-tag {
-    display: inline-block;
-    background: var.$secondary;
-    color: var.$primary;
-    padding: 0.5rem 1rem;
-    border-radius: var.$radius-pill;
-    font-size: 0.9rem;
-    font-weight: 600;
-    margin-bottom: 1rem;
-  }
-
   h2 {
     font-family: var.$font-family-secondary;
     font-size: 2.5rem;
@@ -588,21 +486,26 @@ onMounted(() => {
   background: rgba(var.$accent-light, 0.95);
   backdrop-filter: blur(10px);
   border-radius: var.$radius-xl;
-  padding: 2rem;
+  padding: 1.5rem;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-around;
   align-items: center;
+  gap: 1rem 0.5rem;
   box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
   border: 1px solid var.$border-color;
 
   // Abaixo da foto, para não cobrir metade dela
   @include mx.down(var.$bp-md) {
     position: static;
-    flex-direction: column;
-    gap: 1rem;
     padding: 1rem;
     margin-top: 1rem;
     border-radius: var.$radius-lg;
+  }
+
+  .stats-caption {
+    flex-basis: 100%;
+    text-align: center;
   }
 
   .stat-item {
@@ -612,6 +515,11 @@ onMounted(() => {
     align-items: center;
     gap: 0.5rem;
 
+    // Dois por linha no celular
+    @include mx.down(var.$bp-sm) {
+      flex-basis: 40%;
+    }
+
     .stat-number {
       font-size: 2rem;
       font-weight: bold;
@@ -620,6 +528,11 @@ onMounted(() => {
 
       @media (max-width: 768px) {
         font-size: 1.8rem;
+      }
+
+      // Foto estreita, ao lado do texto: os quatro números cabem em uma linha
+      @media (min-width: var.$bp-lg + 1px) and (max-width: 1200px) {
+        font-size: 1.5rem;
       }
     }
 
@@ -761,7 +674,7 @@ onMounted(() => {
   box-shadow: var.$shadow-md;
   border: 1px solid var.$border-color;
   flex: 1;
-  min-width: 320px;
+  min-width: min(320px, 100%);
   max-width: 400px;
   display: flex;
   flex-direction: column;
