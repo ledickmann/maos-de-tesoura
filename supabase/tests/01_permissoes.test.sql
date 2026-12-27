@@ -69,7 +69,9 @@ select set_eq(
   $$
     values ('get_free_slots', 'anon'), ('get_free_slots', 'authenticated'),
            ('book', 'authenticated'), ('get_day_agenda', 'authenticated'), ('ping', 'anon'),
-           ('set_mark', 'authenticated'), ('set_block', 'authenticated')
+           ('set_mark', 'authenticated'), ('set_block', 'authenticated'),
+           ('cancel_booking', 'authenticated'), ('get_reschedule_slots', 'authenticated'),
+           ('reschedule', 'authenticated')
   $$,
   'só as funções previstas, cada uma só para quem deve chamar'
 );
@@ -160,6 +162,25 @@ cross join (values
 ) as a (acao, comando);
 grant select on tentativas to anon, authenticated;
 
+-- Cancelar, ver para onde dá para ir e remarcar, em cada agendamento. O de A é
+-- a, o de B é b e o exemplo é e.
+create temp table mudancas (funcao text, alvo text, comando text);
+insert into mudancas
+select f.funcao, a.alvo, format(f.comando, a.id)
+from (values
+  ('cancel_booking', 'select public.cancel_booking(%L)'),
+  ('get_reschedule_slots', 'select public.get_reschedule_slots(%L)'),
+  ('reschedule', 'select public.reschedule(%L, ''2025-01-06 17:00Z'')')
+) as f (funcao, comando)
+cross join (values
+  ('o de A', 'a0000000-0000-4000-8000-0000000000aa'),
+  ('o de B', 'b0000000-0000-4000-8000-0000000000bb'),
+  ('o exemplo', 'e0000000-0000-4000-8000-0000000000ee')
+) as a (alvo, id);
+grant select on mudancas to anon, authenticated;
+
+create temp table antes as select * from public.bookings;
+
 -- Sem sessão
 set local role anon;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
@@ -189,6 +210,8 @@ select throws_ok(
 select throws_ok(
   $$ select public.set_block(1, now(), true) $$, '42501', null, 'sem sessão: não bloqueia'
 );
+select throws_ok(comando, '42501', null, format('sem sessão: não executa %s com %s', funcao, alvo))
+from mudancas;
 
 -- Visitante A
 reset role;
@@ -259,6 +282,15 @@ select throws_ok(
   $$ select private.do_block('b0000000-0000-4000-8000-000000000001', 1, '2025-01-06 16:00Z', false) $$,
   '42501', null, 'visitante A: não libera em nome de B'
 );
+select throws_ok(comando, '42501', null, 'visitante A: não ' || acao || ' em nome de B')
+from (values
+  ('cancela', $$ select private.do_cancel('b0000000-0000-4000-8000-000000000001',
+     'b0000000-0000-4000-8000-0000000000bb', '2025-01-06 09:00Z') $$),
+  ('vê para onde remarcar', $$ select private.reschedule_slots('b0000000-0000-4000-8000-000000000001',
+     'b0000000-0000-4000-8000-0000000000bb', '2025-01-06 09:00Z') $$),
+  ('remarca', $$ select private.do_reschedule('b0000000-0000-4000-8000-000000000001',
+     'b0000000-0000-4000-8000-0000000000bb', '2025-01-06 17:00Z', '2025-01-06 09:00Z') $$)
+) as t (acao, comando);
 
 -- Pelas funções do site, A mexe só no que é dele
 select throws_ok(
@@ -274,6 +306,12 @@ select lives_ok(
   'visitante A: liberar o horário que só B bloqueou não dá erro'
 );
 select is_empty('select 1 from public.visitor_marks', 'visitante A: ficou sem marca');
+
+-- Os três agendamentos são de 2025: o próprio responde TOO_LATE, e os outros,
+-- como se não existissem
+select throws_ok(comando, 'P0001', case alvo when 'o de A' then 'TOO_LATE' else 'NOT_FOUND' end,
+  format('visitante A: %s com %s', funcao, alvo))
+from mudancas;
 
 -- Visitante B
 select set_config('request.jwt.claims',
@@ -307,6 +345,9 @@ select results_eq(
   $$ values ('b0000000-0000-4000-8000-000000000001'::uuid, '2025-01-06 16:00Z'::timestamptz) $$,
   'visitante B: lê só o próprio bloqueio, intacto depois do que A fez'
 );
+select throws_ok(comando, 'P0001', case alvo when 'o de B' then 'TOO_LATE' else 'NOT_FOUND' end,
+  format('visitante B: %s com %s', funcao, alvo))
+from mudancas;
 
 -- Token sem usuário
 select set_config('request.jwt.claims', '{"role":"authenticated"}', true);
@@ -328,7 +369,13 @@ select throws_ok(
   $$ select public.set_block(1, now(), true) $$,
   'P0001', 'NO_SESSION', 'token sem usuário: set_block devolve NO_SESSION'
 );
+select throws_ok(comando, 'P0001', 'NO_SESSION', format('token sem usuário: %s com %s', funcao, alvo))
+from mudancas;
 
 reset role;
+select set_eq(
+  $$ select b::text from public.bookings b join antes a using (id) $$, $$ select a::text from antes a $$,
+  'depois de todas as tentativas, os agendamentos de A, de B e o exemplo estão iguais'
+);
 select * from finish();
 rollback;

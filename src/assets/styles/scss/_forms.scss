@@ -82,3 +82,15 @@
   margin-top: 0.5rem;
   font-weight: 500;
 }
+
+// Aviso sobre o pedido inteiro, e não sobre um campo
+.form-notice {
+  margin-bottom: 1rem;
+  padding: 1rem;
+  border-left: 4px solid $danger;
+  border-radius: 6px;
+  background: $secondary-tint-2;
+  color: $text-strong;
+  font-weight: 600;
+  line-height: 1.5;
+}

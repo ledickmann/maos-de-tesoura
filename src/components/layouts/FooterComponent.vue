@@ -53,6 +53,7 @@
               <li><router-link to="/about">Sobre Nós</router-link></li>
               <li><router-link to="/contato">Contato</router-link></li>
               <li><router-link to="/booking">Agendamento</router-link></li>
+              <li><router-link to="/meus-horarios">Meus horários</router-link></li>
               <li><router-link to="/agenda">Lado do barbeiro (demonstração)</router-link></li>
             </ul>
           </div>

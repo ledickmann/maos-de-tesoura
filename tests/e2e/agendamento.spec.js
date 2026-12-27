@@ -167,8 +167,12 @@ test('o terceiro horário mostra o limite', async ({ page }) => {
   await bookOne(page)
   await reachLastStep(page)
   await confirmButton(page).click()
-  await expect(page.getByRole('alert')).toHaveText(
+  await expect(page.getByRole('alert')).toContainText(
     'Esta demonstração permite 2 horários por pessoa. Eles são apagados em até 7 dias.',
+  )
+  await expect(page.getByRole('alert').getByRole('link')).toHaveAttribute(
+    'href',
+    /\/meus-horarios$/,
   )
   await expect(nameField(page)).toHaveValue('Ana')
   expect(visitors).toHaveLength(1)
@@ -358,7 +362,7 @@ test('as outras páginas não chamam o banco, e ver horários não cria usuário
       calls.push(new URL(request.url()).pathname)
     }
   })
-  for (const path of ['', 'servicos', 'about', 'contato', 'privacidade']) {
+  for (const path of ['', 'servicos', 'about', 'contato', 'privacidade', 'meus-horarios']) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   }
@@ -372,7 +376,7 @@ test('com o banco fora, o site abre e o agendamento avisa sem perder as escolhas
   page,
 }) => {
   await page.route(API, (route) => route.abort())
-  for (const path of ['', 'servicos', 'about', 'contato', 'privacidade']) {
+  for (const path of ['', 'servicos', 'about', 'contato', 'privacidade', 'meus-horarios']) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   }

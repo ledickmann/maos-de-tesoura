@@ -55,7 +55,7 @@
     >
       <h2 id="etapa-hora">3. Escolha o Dia e a Hora</h2>
 
-      <p v-if="slotNotice" class="step-notice" role="alert">{{ slotNotice }}</p>
+      <p v-if="slotNotice" class="form-notice" role="alert">{{ slotNotice }}</p>
 
       <LoadingSpinner v-if="store.loadingSlots" message="Buscando os horários livres..." />
 
@@ -69,41 +69,14 @@
         Todos os horários deste barbeiro estão ocupados. Escolha outro ou volte amanhã.
       </p>
 
-      <template v-else>
-        <h3 id="escolha-dia" class="form-label">Dia</h3>
-        <div class="day-selection" role="group" aria-labelledby="escolha-dia">
-          <button
-            v-for="{ value, slots } in store.days"
-            :key="value"
-            type="button"
-            class="time-slot"
-            :class="{ selected: store.day === value }"
-            :aria-pressed="store.day === value"
-            :disabled="slots.length === 0"
-            @click="store.selectDay(value)"
-          >
-            {{ formatDayShort(value) }}
-            <span v-if="slots.length === 0" class="day-status">
-              {{ weekday(value) === 0 ? 'Fechado' : 'Sem vaga' }}
-            </span>
-          </button>
-        </div>
-
-        <h3 id="escolha-hora" class="form-label">Horários livres: {{ formatDay(store.day) }}</h3>
-        <div class="time-selection" role="group" aria-labelledby="escolha-hora">
-          <button
-            v-for="slot in store.daySlots"
-            :key="slot"
-            type="button"
-            class="time-slot"
-            :class="{ selected: store.startsAt === slot }"
-            :aria-pressed="store.startsAt === slot"
-            @click="chooseTime(slot)"
-          >
-            {{ localTime(slot) }}
-          </button>
-        </div>
-      </template>
+      <DayTimePicker
+        v-else
+        :days="store.days"
+        :day="store.day"
+        :starts-at="store.startsAt"
+        @select-day="store.selectDay"
+        @select-time="chooseTime"
+      />
     </section>
 
     <!-- Etapa 4: nome e confirmação -->
@@ -143,7 +116,12 @@
           @retry="submit"
         />
         <template v-else>
-          <p v-if="failure" class="step-notice" role="alert">{{ failure.message }}</p>
+          <div v-if="failure" class="form-notice" role="alert">
+            <p>{{ failure.message }}</p>
+            <router-link to="/meus-horarios" class="limit-link">
+              Cancelar em Meus horários
+            </router-link>
+          </div>
           <button
             type="submit"
             class="btn btn--primary btn--lg confirm-button"
@@ -164,12 +142,12 @@ import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BookingLayout from '@/components/BookingLayout.vue'
 import BookingSummary from '@/components/BookingSummary.vue'
+import DayTimePicker from '@/components/DayTimePicker.vue'
 import ErrorMessage from '@/components/ErrorMessage.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import { getService, services } from '@/data/catalog'
 import { useBookingStore } from '@/stores/booking'
 import { useNotificationStore } from '@/stores/notification'
-import { formatDay, formatDayShort, localTime, weekday } from '@/utils/dates'
 import { formatPrice } from '@/utils/format'
 import { validateBooking } from '@/utils/validation'
 
@@ -184,7 +162,8 @@ const nameStep = ref(null)
 const nameInput = ref(null)
 const invalidName = ref('')
 
-// Cada erro da confirmação aparece onde a pessoa resolve: horário, nome ou botão
+// Cada erro da confirmação aparece onde a pessoa resolve: horário, nome ou botão.
+// O limite se resolve em Meus horários, e o aviso leva até lá.
 const confirmErrorFor = (...codes) =>
   codes.includes(store.confirmError?.code) ? store.confirmError.message : ''
 
@@ -267,6 +246,9 @@ const stopFollowingLinks = router.afterEach((to) => {
   if (to.name === 'booking') applyServiceFromLink(to)
 })
 onBeforeUnmount(stopFollowingLinks)
+
+// Quem volta de Meus horários pode ter aberto vaga: o aviso do limite não vale mais
+if (store.confirmError?.code === 'LIMIT_REACHED') store.confirmError = null
 
 // Os horários guardados podem ter mudado desde a última visita
 if (store.professional && !store.loadingSlots) store.loadSlots()
@@ -383,86 +365,19 @@ if (store.professional && !store.loadingSlots) store.loadSlots()
   white-space: nowrap;
 }
 
-.day-selection,
-.time-selection {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-  gap: 0.8rem;
-
-  @include mx.down(var.$bp-md) {
-    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
-  }
-}
-
-.day-selection {
-  margin-bottom: 1.5rem;
-}
-
-.time-slot {
-  min-height: 48px;
-  padding: 0.5rem;
-  border: 2px solid var.$border-input;
-  border-radius: 6px;
-  background: transparent;
-  color: var.$text-primary;
-  text-align: center;
-  cursor: pointer;
-  transition:
-    border-color var.$duration-fast var.$ease,
-    background-color var.$duration-fast var.$ease;
-  font-weight: 500;
-
-  &:hover:not(:disabled) {
-    border-color: var.$secondary;
-    background: var.$secondary-tint;
-  }
-
-  // Texto escuro sobre o laranja: 6,26:1
-  &.selected,
-  &.selected:hover:not(:disabled) {
-    background-color: var.$secondary;
-    border-color: var.$secondary;
-  }
-
-  // Sem opacidade, para o texto continuar legível (5,46:1)
-  &:disabled {
-    border: 2px dashed var.$border-color;
-    background: var.$bg-muted;
-    color: var.$text-muted;
-    cursor: not-allowed;
-  }
-}
-
-// 'Qua 30/12' cabe em uma linha nas três colunas do celular
-.day-selection .time-slot {
-  @include mx.down(var.$bp-md) {
-    padding-inline: 0.2rem;
-    font-size: 0.9rem;
-  }
-}
-
-.day-status {
-  display: block;
-  font-size: 0.8rem;
-}
-
-.step-notice,
 .no-times {
   padding: 1rem;
   border-radius: 6px;
+  background: var.$bg-light;
   color: var.$text-strong;
   line-height: 1.5;
 }
 
-.step-notice {
-  margin-bottom: 1rem;
-  border-left: 4px solid var.$danger;
-  background: var.$secondary-tint-2;
-  font-weight: 600;
-}
-
-.no-times {
-  background: var.$bg-light;
+.limit-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var.$text-primary;
 }
 
 // Mais escuro que $danger, que dá só 4,34:1 sobre o fundo da etapa

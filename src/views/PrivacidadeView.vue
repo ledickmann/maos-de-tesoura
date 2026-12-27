@@ -47,10 +47,16 @@
       </section>
 
       <section>
-        <h2>Como pedir para apagar antes</h2>
+        <h2>Como apagar antes</h2>
         <p>
-          Abra um pedido na página do projeto no GitHub (é preciso ter uma conta lá). O pedido é
-          público: informe só o dia, a hora e o barbeiro, <strong>sem o nome</strong>.
+          Cancele em <router-link to="/meus-horarios">Meus horários</router-link>, no mesmo aparelho
+          em que marcou: o nome e o horário são apagados na hora. Só não dá quando faltam menos de 2
+          horas.
+        </p>
+        <p>
+          Se não der para cancelar, abra um pedido na página do projeto no GitHub (é preciso ter uma
+          conta lá). O pedido é público: informe só o dia, a hora e o barbeiro,
+          <strong>sem o nome</strong>.
         </p>
         <a
           :href="`${GITHUB_URL}/maos-de-tesoura/issues`"
@@ -149,8 +155,13 @@ import { GITHUB_URL } from '@/config/links'
     color: var.$secondary;
   }
 
-  strong {
+  strong,
+  p a {
     color: var.$primary;
+  }
+
+  p + p {
+    margin-top: 1rem;
   }
 
   .btn {

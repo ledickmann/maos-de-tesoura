@@ -28,6 +28,11 @@ const pages = [
   { path: 'about', title: 'Sobre | Mãos de Tesoura', heading: 'Nossa História' },
   { path: 'contato', title: 'Contato | Mãos de Tesoura', heading: 'Entre em Contato' },
   { path: 'privacidade', title: 'Privacidade | Mãos de Tesoura', heading: 'Privacidade' },
+  {
+    path: 'meus-horarios',
+    title: 'Meus horários | Mãos de Tesoura',
+    heading: 'Meus horários',
+  },
   { path: 'agenda', title: 'Agenda do dia | Mãos de Tesoura', heading: 'Agenda do dia' },
 ]
 
@@ -233,6 +238,11 @@ test('privacidade abre pelo rodapé e leva às issues do projeto', async ({ page
 
   await footer.getByRole('link', { name: 'Privacidade' }).click()
   await expect(page).toHaveURL(/\/privacidade$/)
+  await expect(page.getByText('o nome e o horário são apagados na hora')).toBeVisible()
+  await expect(page.getByRole('main').getByRole('link', { name: 'Meus horários' })).toHaveAttribute(
+    'href',
+    /\/meus-horarios$/,
+  )
   await expect(page.getByRole('link', { name: 'Pedir pelo GitHub' })).toHaveAttribute(
     'href',
     'https://github.com/ledickmann/maos-de-tesoura/issues',

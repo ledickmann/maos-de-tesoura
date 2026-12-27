@@ -27,6 +27,12 @@ const router = createRouter({
       component: () => import('../views/ConfirmacaoView.vue'),
     },
     {
+      path: '/meus-horarios',
+      name: 'meus-horarios',
+      meta: { title: 'Meus horários' },
+      component: () => import('../views/MeusHorariosView.vue'),
+    },
+    {
       path: '/agenda',
       name: 'agenda',
       meta: { title: 'Agenda do dia' },
