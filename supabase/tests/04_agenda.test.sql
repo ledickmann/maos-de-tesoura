@@ -235,8 +235,8 @@ select set_eq(
     from jsonb_array_elements(pg_temp.agenda('a', '2025-03-03') -> 'rows') l
   $$,
   $$ values
-    ('own', array['customer_name', 'ends_at', 'id', 'kind', 'service_id', 'starts_at']),
-    ('example', array['customer_name', 'customer_phone', 'ends_at', 'id', 'kind', 'service_id', 'starts_at']),
+    ('own', array['customer_name', 'ends_at', 'id', 'kind', 'mark', 'service_id', 'starts_at']),
+    ('example', array['customer_name', 'customer_phone', 'ends_at', 'id', 'kind', 'mark', 'service_id', 'starts_at']),
     ('reserved', array['ends_at', 'kind', 'starts_at']) $$,
   'cada tipo de linha tem só as chaves previstas; reservado, só tipo, início e fim'
 );

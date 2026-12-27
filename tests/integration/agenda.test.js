@@ -11,15 +11,13 @@ import {
   createVisitors,
   freeSlots,
   idList,
+  localDay,
   outcome,
   removeVisitors,
   tally,
 } from './apoio.js'
 
 let visitors = []
-
-const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' })
-const localDay = (instant) => dayFormat.format(new Date(instant))
 
 // Direto por HTTP: o que interessa é o texto que chega ao navegador
 async function rawAgenda(visitor, professional, day) {
@@ -71,7 +69,7 @@ describe('agenda do dia', () => {
     const day = localDay(slot)
 
     expect(rowsAt(await rawAgenda(a, 1, day), slot)).toEqual([
-      { kind: 'own', id, starts_at, ends_at, service_id: 4, customer_name: name },
+      { kind: 'own', id, starts_at, ends_at, service_id: 4, customer_name: name, mark: null },
     ])
 
     const text = await rawAgenda(b, 1, day)

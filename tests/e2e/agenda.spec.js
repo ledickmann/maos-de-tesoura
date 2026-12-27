@@ -1,9 +1,11 @@
+import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import {
   addDays,
   bookableDays,
   currentWorkday,
   formatDay,
+  formatDayShort,
   localDay,
   weekday,
 } from '../../src/utils/dates.js'
@@ -13,6 +15,7 @@ import {
   blockCdn,
   chooseProfessional,
   confirmButton,
+  dayButtons,
   deleteVisitors,
   nameField,
   ownBarber,
@@ -52,6 +55,7 @@ const previous = (page) => page.getByRole('button', { name: 'Dia anterior' })
 const next = (page) => page.getByRole('button', { name: 'Próximo dia' })
 const rows = (page) => page.getByRole('main').getByRole('listitem')
 const examples = (page) => rows(page).filter({ hasText: 'Exemplo' })
+const rowButtons = (page) => rows(page).getByRole('button')
 const own = (page) => rows(page).filter({ hasText: 'Você marcou este' })
 const scrollY = (page) => page.evaluate(() => Math.round(window.scrollY))
 
@@ -65,7 +69,7 @@ const expectChoice = async (page, name, day) => {
 const expectExamples = async (page, professional, day) => {
   const expected = sql(`
     select to_char(b.starts_at at time zone 'America/Sao_Paulo', 'HH24:MI') || ' ' || b.customer_name
-      || ' · ' || case s.id when 1 then 'Corte' else s.name end || ' ' || b.customer_phone || ' Exemplo'
+      || ' · ' || case s.id when 1 then 'Corte' else s.name end || ' ' || b.customer_phone || ' Exemplo Atendido Faltou'
     from public.bookings b join public.services s on s.id = b.service_id
     where b.is_example and b.professional_id = ${professional}
       and (b.starts_at at time zone 'America/Sao_Paulo')::date = '${day}'
@@ -106,17 +110,21 @@ test('da confirmação à agenda em um toque, com o próprio horário à vista',
   else await openAsBarber(page).click()
 
   const expectOwn = async () => {
-    await expect(own(page)).toHaveText(new RegExp(`^${time}\\s*Você marcou este\\s*Ana · Corte$`))
+    await expect(own(page)).toHaveText(
+      new RegExp(`^${time}\\s*Você marcou este\\s*Ana · Corte\\s*Atendido\\s*Faltou$`),
+    )
     await expect(own(page)).toHaveCSS('background-color', 'rgb(255, 245, 242)')
     await expect(own(page)).toHaveCSS('border-top-color', 'rgb(255, 123, 66)')
     // Inteiro na tela, abaixo do header e da barra do dia
     await expect
       .poll(async () => {
-        const bar = await next(page).boundingBox()
+        const bar = await page.locator('.day-bar').boundingBox()
         const { y, height } = await own(page).boundingBox()
         return y >= bar.y + bar.height && y + height <= page.viewportSize().height
       })
       .toBe(true)
+    // E o resumo do dia continua à vista
+    await expect(page.getByText(/^Previsto R\$/)).toBeInViewport({ ratio: 1 })
   }
   await expectOwn()
   const startsAt = sql(
@@ -307,6 +315,7 @@ test('vai de hoje até o sexto dia, e domingo mostra "Fechado"', async ({ page }
   await page.goto(`agenda?barbeiro=2&dia=${sunday()}`)
   await expect(page.getByText('Fechado', { exact: true })).toBeVisible()
   await expect(rows(page)).toHaveCount(0)
+  await expect(page.getByText('Previsto')).toHaveCount(0)
   await expectChoice(page, 'Pedro', sunday())
 })
 
@@ -351,6 +360,8 @@ test('aberta às 21h de segunda, mostra a terça com conteúdo', async ({ page }
   await expectChoice(page, 'João', monday)
   await expectExamples(page, 1, monday)
   await expect(rows(page).first()).toContainText('09:00')
+  await expect(rows(page).filter({ hasText: 'Livre' }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Bloquear/ })).toHaveCount(0)
   await expect(previous(page)).toBeDisabled()
 })
 
@@ -374,6 +385,7 @@ test('com a rede lenta, a resposta antiga não vence e a tela não pula', async 
 
   // Enquanto não chega, some a lista do outro barbeiro
   await expect(page.getByText('Buscando a agenda...')).toBeInViewport()
+  await expect(page.getByText('Previsto')).toHaveCount(0)
   await expect(rows(page)).toHaveCount(0)
   expect(await scrollY(page)).toBe(200)
 
@@ -395,6 +407,7 @@ test('servidor fora: avisa, mantém barbeiro e dia, e volta', async ({ page }) =
     'A agenda está fora do ar agora. O resto do site continua funcionando. Tente de novo em alguns minutos.',
   )
   await expectChoice(page, 'Carlos', day)
+  await expect(page.getByText('Previsto')).toHaveCount(0)
 
   // Ainda fora: continua dando para trocar, e tentar de novo avisa outra vez
   await next(page).click()
@@ -418,17 +431,26 @@ test('a 320 px, com o maior nome possível, nada estoura para o lado', async ({ 
     const response = await route.fetch()
     const agenda = await response.json().catch(() => null)
     if (!agenda) return route.fulfill({ response })
-    const own = { ...agenda.rows[0], kind: 'own', customer_name: 'W'.repeat(40), service_id: 3 }
-    await route.fulfill({ response, json: { ...agenda, rows: [own, ...agenda.rows.slice(1)] } })
+    const [first, second, ...others] = agenda.rows
+    const own = { ...first, kind: 'own', customer_name: 'W'.repeat(40), service_id: 3 }
+    const marked = { ...second, mark: 'attended' }
+    await route.fulfill({ response, json: { ...agenda, rows: [own, marked, ...others] } })
   })
   await page.goto(`agenda?dia=${day}`)
   await expect(own(page)).toContainText('W · Corte + Barba')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
   const list = await page.getByRole('main').getByRole('list').boundingBox()
-  for (const row of await rows(page).all()) {
-    const { x, width } = await row.boundingBox()
+  for (const item of [...(await rows(page).all()), ...(await rowButtons(page).all())]) {
+    const { x, width } = await item.boundingBox()
     expect(x + width).toBeLessThanOrEqual(list.x + list.width)
   }
+  for (const button of await rowButtons(page).all()) {
+    const { width, height } = await button.boundingBox()
+    expect(Math.min(width, height)).toBeGreaterThanOrEqual(44)
+  }
+  // O resumo cabe em uma linha
+  const { height } = await page.locator('.day-summary').boundingBox()
+  expect(height).toBeLessThan(30)
 })
 
 test('pelo teclado, o foco fica onde a pessoa está', async ({ page }) => {
@@ -453,4 +475,326 @@ test('pelo teclado, o foco fica onde a pessoa está', async ({ page }) => {
   await page.keyboard.press('Enter')
   await expectChoice(page, 'Pedro', addDays(today(), 1))
   await expect(next(page)).toBeFocused()
+})
+
+test.describe('controle do dia', () => {
+  const SET_MARK = rpc('set_mark')
+  const SET_BLOCK = rpc('set_block')
+
+  const openDay = async (page, day, professional = ownBarber().id) => {
+    await page.goto(`agenda?barbeiro=${professional}&dia=${day}`)
+    await expect(examples(page).first()).toBeVisible()
+  }
+  const free = (page) => rows(page).filter({ hasText: 'Livre' })
+  const at = (page, time) => rows(page).filter({ hasText: time })
+  const button = (row, name) => row.getByRole('button', { name })
+  const timeOf = async (row) => (await row.innerText()).slice(0, 5)
+  const press = (locator, isMobile) => (isMobile ? locator.tap() : locator.click())
+  const summary = (page) => page.locator('.day-summary')
+  const announcement = (page) => page.getByRole('main').getByRole('status')
+
+  // Segura a resposta até o teste soltar. O preflight passa direto.
+  const hold = async (page, url, answer = (route) => route.continue()) => {
+    const requests = []
+    let release
+    const released = new Promise((resolve) => (release = resolve))
+    await page.route(url, async (route) => {
+      if (route.request().method() !== 'POST') return route.continue()
+      requests.push(route.request().postDataJSON())
+      await released
+      await answer(route)
+    })
+    return { requests, release }
+  }
+
+  test('marcar, desfazer e bloquear continuam depois de recarregar, só para quem mexeu', async ({
+    page,
+    browser,
+    isMobile,
+  }) => {
+    const [day] = openPair()
+    await openDay(page, day)
+    await expect(page.getByText('O que você mudar aqui aparece só para você.')).toHaveCount(1)
+
+    await press(button(examples(page).nth(0), /faltou/), isMobile)
+    await press(button(examples(page).nth(1), /foi atendido/), isMobile)
+    await press(button(examples(page).nth(2), /faltou/), isMobile)
+    await expect(button(examples(page).nth(2), /^Desfazer/)).toBeEnabled()
+    await press(button(examples(page).nth(2), /^Desfazer/), isMobile)
+    const time = await timeOf(free(page).last())
+    await press(button(free(page).last(), `Bloquear o horário das ${time}`), isMobile)
+    await expect(button(at(page, time), `Liberar o horário das ${time}`)).toBeEnabled()
+
+    const expectChanges = async () => {
+      await expect(examples(page).nth(0)).toHaveText(/Exemplo\s*Faltou\s*Desfazer\s*$/)
+      await expect(examples(page).nth(1)).toHaveText(/Exemplo\s*Atendido\s*Desfazer\s*$/)
+      await expect(examples(page).nth(2)).toHaveText(/Exemplo\s*Atendido\s*Faltou\s*$/)
+      await expect(at(page, time)).toHaveText(new RegExp(`^${time}\\s*Bloqueado\\s*Liberar\\s*$`))
+      await expect(summary(page)).toContainText('1 falta')
+    }
+    await expectChanges()
+    await page.reload()
+    await expectChanges()
+    expect(visitors).toHaveLength(1)
+
+    // O mesmo dia no agendamento, com a hora bloqueada ou não
+    const openBooking = async (target) => {
+      await target.goto('booking?servico=1')
+      await chooseProfessional(target, ownBarber().name)
+      await dayButtons(target)
+        .filter({ hasText: formatDayShort(day) })
+        .click()
+      await expect(timeButtons(target).first()).toBeVisible()
+      return timeButtons(target).getByText(time, { exact: true })
+    }
+    await expect(await openBooking(page)).toHaveCount(0)
+
+    const context = await browser.newContext()
+    const other = await context.newPage()
+    const otherVisitors = trackVisitors(other)
+    try {
+      await blockCdn(other)
+      await expect(await openBooking(other)).toHaveCount(1)
+      await openDay(other, day)
+      await expect(at(other, time)).toHaveText(new RegExp(`^${time}\\s*Livre\\s*Bloquear\\s*$`))
+      await expect(button(rows(other), /^(Desfazer|Liberar)/)).toHaveCount(0)
+      await expect(summary(other)).toContainText('0 faltas')
+    } finally {
+      await context.close()
+      deleteVisitors(otherVisitors)
+    }
+
+    await openDay(page, day)
+    await press(button(at(page, time), /^Liberar/), isMobile)
+    await expect(button(at(page, time), /^Bloquear/)).toBeEnabled()
+    await expect(await openBooking(page)).toHaveCount(1)
+  })
+
+  test('o resumo soma 2 cortes e 1 combo, e a falta sai do previsto na hora', async ({ page }) => {
+    const [day] = openPair()
+    const row = (kind, start, end, service, name) => ({
+      kind,
+      starts_at: `${day}T${start}:00-03:00`,
+      ends_at: `${day}T${end}:00-03:00`,
+      ...(service && { id: randomUUID(), service_id: service, customer_name: name, mark: null }),
+    })
+    const agenda = {
+      opens_at: `${day}T09:00:00-03:00`,
+      closes_at: `${day}T19:00:00-03:00`,
+      rows: [
+        row('example', '09:00', '09:30', 1, 'Rafael'),
+        row('own', '10:00', '10:30', 1, 'Ana'),
+        row('reserved', '11:00', '11:30'),
+        row('example', '14:00', '15:00', 3, 'Bruno'),
+      ],
+    }
+    await page.route(AGENDA, (route) => route.fulfill({ json: agenda }))
+    const { requests, release } = await hold(page, SET_MARK, (route) =>
+      route.fulfill({ status: 204 }),
+    )
+    await page.goto(`agenda?dia=${day}`)
+
+    await expect(summary(page)).toHaveText(/^\s*3 clientes\s*0 faltas\s*Previsto R\$\s85,00\s*$/)
+    await expect(page.getByText('+1 reservado por outros visitantes')).toBeVisible()
+    await button(own(page), 'Marcar que Ana faltou, 10:00').click()
+    // Antes da resposta do banco
+    await expect(summary(page)).toHaveText(/^\s*3 clientes\s*1 falta\s*Previsto R\$\s60,00\s*$/)
+    await expect(announcement(page)).toHaveText('Ana faltou')
+    release()
+    await button(own(page), 'Desfazer: Ana faltou, 10:00').click()
+    await expect(summary(page)).toHaveText(/^\s*3 clientes\s*0 faltas\s*Previsto R\$\s85,00\s*$/)
+    const id = agenda.rows[1].id
+    await expect
+      .poll(() => requests)
+      .toEqual([
+        { p_booking: id, p_status: 'no_show' },
+        { p_booking: id, p_status: null },
+      ])
+
+    agenda.rows.push(row('reserved', '16:00', '16:30'))
+    await page.reload()
+    await expect(page.getByText('+2 reservados por outros visitantes')).toBeVisible()
+  })
+
+  test('se o banco gravou e só a resposta se perdeu, a agenda mostra o que ficou', async ({
+    page,
+  }) => {
+    const [day] = openPair()
+    await openDay(page, day)
+    await page.route(SET_MARK, async (route) => {
+      await route.fetch()
+      await route.abort()
+    })
+    const first = examples(page).first()
+    await button(first, /faltou/).click()
+    await expect(page.getByRole('alert')).toContainText('não foi salva')
+    await expect(first).toContainText(/Faltou\s*Desfazer/)
+    await expect(summary(page)).toContainText('1 falta')
+  })
+
+  test('gravando, só a linha tocada espera; se falhar, ela volta e a tela avisa', async ({
+    page,
+  }) => {
+    const [day] = openPair()
+    await openDay(page, day)
+    const { requests, release } = await hold(page, SET_MARK, (route) => route.abort())
+    const [first, second] = await examples(page).all()
+    const before = await summary(page).innerText()
+
+    // Dois toques antes de a tela mudar
+    await button(first, /faltou/).evaluate((element) => {
+      element.click()
+      element.click()
+    })
+    await expect(first).toHaveAttribute('aria-busy', 'true')
+    await expect(button(first, /^Desfazer/)).toBeDisabled()
+    await button(first, /^Desfazer/).click({ force: true })
+    await expect(button(second, /faltou/)).toBeEnabled()
+    await expect(summary(page)).toContainText('1 falta')
+    expect(requests).toHaveLength(1)
+
+    release()
+    await expect(page.getByRole('alert')).toContainText(
+      `A mudança das ${await timeOf(first)} não foi salva. A agenda está fora do ar agora.`,
+    )
+    await expect(first).toHaveText(/Exemplo\s*Atendido\s*Faltou\s*$/)
+    await expect(first).toHaveAttribute('aria-busy', 'false')
+    await expect(button(first, /faltou/)).toBeFocused()
+    expect(await summary(page).innerText()).toBe(before)
+
+    await page.unroute(SET_MARK)
+    await button(first, /faltou/).click()
+    await expect(button(first, /^Desfazer/)).toBeEnabled()
+    await page.reload()
+    await expect(first).toHaveText(/Exemplo\s*Faltou\s*Desfazer\s*$/)
+  })
+
+  test('toque duplo marca e não desfaz', async ({ page }) => {
+    const [day] = openPair()
+    await openDay(page, day)
+    const time = await timeOf(free(page).last())
+    await button(at(page, time), /^Bloquear/).dblclick({ delay: 60 })
+    await expect(button(at(page, time), /^Liberar/)).toBeEnabled()
+    await page.reload()
+    await expect(at(page, time)).toContainText('Bloqueado')
+  })
+
+  test('horário tomado antes do bloqueio: avisa e mostra quem marcou', async ({ page }) => {
+    const [, day] = openPair()
+    await openDay(page, day)
+    const time = await timeOf(free(page).last())
+    const id = randomUUID()
+    try {
+      sql(`insert into public.bookings
+        (id, is_example, customer_name, service_id, professional_id, starts_at, ends_at)
+        values ('${id}', true, 'Outra pessoa', 1, ${ownBarber().id}, '${day}T${time}:00-03:00',
+          '${day}T${time}:00-03:00'::timestamptz + interval '30 minutes');`)
+      await button(at(page, time), /^Bloquear/).click()
+      await expect(page.getByRole('alert')).toContainText(
+        `A mudança das ${time} não foi salva. Alguém acabou de marcar esse horário. Escolha outro para bloquear.`,
+      )
+      await expect(at(page, time)).toContainText('Outra pessoa · Corte')
+      await expect(at(page, time).getByRole('button').first()).toBeFocused()
+
+      // E o contrário: o cliente sumiu da agenda antes da marca
+      sql(`delete from public.bookings where id = '${id}';`)
+      await button(at(page, time), /faltou/).click()
+      // O aviso novo entra no lugar do antigo
+      await expect(page.getByText('Esse cliente não está mais na agenda.')).toBeVisible()
+      await expect(page.getByRole('alert')).toHaveCount(1)
+      await expect(at(page, time)).toHaveText(new RegExp(`^${time}\\s*Livre\\s*Bloquear\\s*$`))
+      await expect(button(at(page, time), /^Bloquear/)).toBeFocused()
+    } finally {
+      sql(`delete from public.bookings where id = '${id}';`)
+    }
+  })
+
+  test('mudança feita enquanto a agenda se atualiza não some da tela', async ({ page }) => {
+    const [day] = openPair()
+    await openDay(page, day)
+    // A resposta é lida antes da marca e só chega depois de ela ser gravada
+    await page.route(AGENDA, async (route) => {
+      const response = await route.fetch()
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      await route.fulfill({ response })
+    })
+    await page.route(SET_BLOCK, (route) =>
+      route.fulfill({ status: 400, json: { code: 'P0001', message: 'INVALID_SLOT' } }),
+    )
+    const refreshed = page.waitForRequest(AGENDA)
+    await button(free(page).last(), /^Bloquear/).click()
+    await expect(page.getByRole('alert')).toContainText('Esse horário já passou.')
+    await refreshed
+    await button(examples(page).first(), /faltou/).click()
+
+    const marked = /Faltou\s*Desfazer\s*$/
+    await expect(examples(page).first()).toHaveText(marked)
+    for (let count = 0; count < 2; count += 1) {
+      await page.waitForResponse(AGENDA)
+      await page.waitForTimeout(100)
+      expect(await examples(page).first().textContent()).toMatch(marked)
+    }
+  })
+
+  test('trocar de barbeiro no meio da gravação não mexe na tela nova', async ({ page }) => {
+    const [day] = openPair()
+    await openDay(page, day, 1)
+    const { release } = await hold(page, SET_MARK)
+    await button(examples(page).first(), /faltou/).click()
+    await barber(page, 'Pedro').click()
+    await expectExamples(page, 2, day)
+    await expect(summary(page)).toContainText('0 faltas')
+
+    // Volta antes do fim: a lista veio sem a marca e se acerta quando ela é gravada
+    await barber(page, 'João').click()
+    await expectExamples(page, 1, day)
+    release()
+    await expect(examples(page).first()).toHaveText(/Faltou\s*Desfazer\s*$/)
+    await expect(summary(page)).toContainText('1 falta')
+    await barber(page, 'Pedro').click()
+    await expectExamples(page, 2, day)
+  })
+
+  test('pelo teclado: o foco passa ao botão que entra, e nada sai do lugar', async ({ page }) => {
+    const [day] = openPair()
+    await openDay(page, day)
+    const row = examples(page).last()
+    const size = await row.boundingBox()
+    await button(row, /foi atendido/).focus()
+    await page.keyboard.press('Tab')
+    await expect(button(row, /faltou/)).toBeFocused()
+    const position = await scrollY(page)
+    await page.keyboard.press('Enter')
+    await expect(button(row, /^Desfazer/)).toBeFocused()
+    await expect(button(row, /^Desfazer/)).toBeEnabled()
+    expect((await row.boundingBox()).height).toBe(size.height)
+    await page.keyboard.press('Space')
+    await expect(button(row, /faltou/)).toBeFocused()
+    await expect(announcement(page)).toHaveText(/ sem marca$/)
+
+    const time = await timeOf(free(page).last())
+    const block = at(page, time).getByRole('button')
+    await block.evaluate((element) => element.focus({ preventScroll: true }))
+    await page.keyboard.press('Enter')
+    await expect(block).toHaveText('Liberar')
+    await expect(block).toBeFocused()
+    await expect(announcement(page)).toHaveText(`${time} bloqueado`)
+    expect(await scrollY(page)).toBe(position)
+    await expect(block).toBeEnabled()
+  })
+
+  test('voltando pelo teclado, a barra presa não cobre o botão com foco', async ({ page }) => {
+    const [day] = openPair()
+    await openDay(page, day)
+    await rowButtons(page).last().focus()
+    const count = await rowButtons(page).count()
+    for (let index = 1; index < count; index += 1) {
+      await page.keyboard.press('Shift+Tab')
+      const covered = await page.evaluate(() => {
+        const bar = document.querySelector('.day-bar').getBoundingClientRect()
+        return document.activeElement.getBoundingClientRect().top < bar.bottom
+      })
+      expect(covered).toBe(false)
+    }
+  })
 })

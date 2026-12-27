@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { blockCdn } from './apoio.js'
+import { blockCdn, deleteVisitors, trackVisitors } from './apoio.js'
 
 // Os botões de agendar do conteúdo de cada página e o serviço que cada um leva
 const bookingButtons = {
@@ -36,12 +36,26 @@ const bookingUrl = (service) =>
 
 const scrollY = (page) => page.evaluate(() => Math.round(window.scrollY))
 
+// Sair antes de o login responder deixaria no banco um visitante sem anotação
+const waitForAgenda = async (page, path) => {
+  if (path !== 'agenda') return
+  await expect(page.getByRole('main').getByText('Exemplo').first()).toBeVisible()
+}
+
 const scrollTo = async (page, top) => {
   await page.evaluate((y) => window.scrollTo(0, y), top)
   await expect.poll(() => scrollY(page)).toBe(top)
 }
 
-test.beforeEach(({ page }) => blockCdn(page))
+let visitors
+
+// Abrir a agenda cria um visitante
+test.beforeEach(async ({ page }) => {
+  await blockCdn(page)
+  visitors = trackVisitors(page)
+})
+
+test.afterEach(() => deleteVisitors(visitors))
 
 test.describe('botões de agendar', () => {
   for (const [path, buttons] of Object.entries(bookingButtons)) {
@@ -63,6 +77,7 @@ test.describe('botões de agendar', () => {
   for (const { path } of pages) {
     test(`cabeçalho e rodapé de /${path}`, async ({ page, isMobile }) => {
       await page.goto(path)
+      await waitForAgenda(page, path)
       if (isMobile) await page.getByRole('button', { name: 'Abrir menu' }).click()
       await page.getByRole('banner').getByRole('link', { name: 'Agendar Horário' }).click()
       await expect(page).toHaveURL(bookingUrl())
@@ -150,6 +165,7 @@ test.describe('recarregar', () => {
   for (const { path, title, heading } of pages) {
     test(`/${path}`, async ({ page }) => {
       await page.goto(path)
+      await waitForAgenda(page, path)
       const response = await page.reload()
       expect(response.status()).toBe(200)
       await expect(page).toHaveTitle(title)
@@ -185,9 +201,13 @@ test.describe('nada sem função', () => {
       await expect(page.locator('main h1')).toBeAttached()
       await expect(page.locator('a[href$="#"], a:not([href])')).toHaveCount(0)
 
+      await waitForAgenda(page, path)
+
       // Toca em cada botão da página: nenhum pode dizer que não funciona
       const buttons = page.locator('main button:enabled, footer button:enabled')
-      for (const button of await buttons.all()) {
+      // A conta é refeita a cada toque: na agenda, marcar um cliente troca dois botões por um
+      for (let index = 0; index < (await buttons.count()); index += 1) {
+        const button = buttons.nth(index)
         if (await button.isEnabled()) await button.click()
         await expect(page.locator('body')).not.toContainText(/não implementada/i)
       }
@@ -217,6 +237,9 @@ test('privacidade abre pelo rodapé e leva às issues do projeto', async ({ page
     'href',
     'https://github.com/ledickmann/maos-de-tesoura/issues',
   )
+  // As marcas e os bloqueios da agenda: o que é guardado, o prazo e quem vê
+  await expect(page.getByRole('main').getByText(/"faltou"/)).toHaveCount(2)
+  await expect(page.getByText('um horário que você bloqueou continua livre')).toBeVisible()
 })
 
 test('todo link do GitHub leva ao usuário certo', async ({ page }) => {

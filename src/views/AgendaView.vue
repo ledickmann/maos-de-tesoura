@@ -5,6 +5,7 @@
         <h1>Agenda do dia</h1>
         <ExampleTag compact>Demonstração</ExampleTag>
       </div>
+      <p class="agenda-notice">O que você mudar aqui aparece só para você.</p>
 
       <div class="professional-selection" role="group" aria-label="Barbeiro">
         <button
@@ -41,6 +42,21 @@
           >
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
           </button>
+          <!-- Fica no lugar mesmo sem números, para a lista não subir e descer -->
+          <div class="day-summary">
+            <template v-if="!loading && rows.length > 0">
+              <span
+                ><strong>{{ summary.clients }}</strong>
+                {{ plural(summary.clients, 'cliente') }}</span
+              >
+              <span
+                ><strong>{{ summary.noShows }}</strong> {{ plural(summary.noShows, 'falta') }}</span
+              >
+              <span
+                >Previsto <strong>{{ formatPrice(summary.expected) }}</strong></span
+              >
+            </template>
+          </div>
         </div>
 
         <div class="day-content" :class="{ loading }" :aria-busy="loading">
@@ -51,9 +67,22 @@
             <ErrorMessage :message="error.message" @retry="retry" />
           </div>
           <p v-else-if="closed" ref="notice" class="day-closed">Fechado</p>
-          <ol v-else-if="rows.length > 0" class="day-rows">
-            <AgendaRow v-for="row in rows" :key="row.startsAt" ref="rowItems" :row="row" />
-          </ol>
+          <template v-else-if="rows.length > 0">
+            <p v-if="summary.reserved > 0" class="day-reserved">
+              +{{ summary.reserved }} {{ plural(summary.reserved, 'reservado') }} por outros
+              visitantes
+            </p>
+            <ol class="day-rows">
+              <AgendaRow
+                v-for="row in rows"
+                :key="Date.parse(row.startsAt)"
+                ref="rowItems"
+                :row="row"
+                @mark="(status) => mark(row, status)"
+                @block="(blocked) => block(row, blocked)"
+              />
+            </ol>
+          </template>
         </div>
       </section>
 
@@ -70,11 +99,18 @@ import ErrorMessage from '@/components/ErrorMessage.vue'
 import ExampleTag from '@/components/ExampleTag.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import { getProfessional, professionals } from '@/data/catalog'
-import { getDayAgenda } from '@/services/bookingApi'
-import { bookableDays, currentWorkday, fillDay, formatDay } from '@/utils/dates'
+import { getDayAgenda, setBlock, setMark } from '@/services/bookingApi'
+import { useNotificationStore } from '@/stores/notification'
+import { bookableDays, currentWorkday, fillDay, formatDay, localTime } from '@/utils/dates'
+import { summarizeDay } from '@/utils/daySummary'
+import { formatPrice } from '@/utils/format'
+
+// Um toque duplo não pode marcar e, no botão que entra no lugar, já desfazer
+const DOUBLE_TAP_MS = 500
 
 const route = useRoute()
 const router = useRouter()
+const notificationStore = useNotificationStore()
 
 const daySection = ref(null)
 const dayBar = ref(null)
@@ -89,8 +125,13 @@ const slow = ref(false)
 const announcement = ref('')
 let lastLoad = 0
 let slowTimer
+let saves = 0
+let saving = 0
+let outdated = false
+let errorNotice
 
 const firstName = ({ name }) => name.split(' ')[0]
+const plural = (count, word) => (count === 1 ? word : `${word}s`)
 
 // O endereço é a única fonte da escolha. O que não vale nele cai no padrão.
 const choice = computed(() => {
@@ -105,6 +146,10 @@ const choice = computed(() => {
     nextDay: days[index + 1],
   }
 })
+
+const choiceKey = computed(() => `${choice.value.professional.id} ${choice.value.day}`)
+
+const summary = computed(() => summarizeDay(rows.value))
 
 // Sem entrada nova no histórico: voltar leva à página anterior, e não a cada dia visto
 const open = (professionalId, day) =>
@@ -163,6 +208,91 @@ const load = async () => {
   finish()
 }
 
+// Busca de novo o mesmo dia sem tirar a lista da tela
+const refresh = async () => {
+  if (loading.value) return load()
+  const current = ++lastLoad
+  const savesBefore = saves
+  const { professional, day } = choice.value
+  const agenda = await getDayAgenda(professional.id, day).catch(() => null)
+  if (!agenda || current !== lastLoad) return
+  // Uma mudança feita enquanto isso pode faltar nesta resposta
+  if (saves !== savesBefore) {
+    outdated = true
+    return refreshIfOutdated()
+  }
+  const hadFocus = daySection.value.contains(document.activeElement)
+  error.value = null
+  rows.value = fillDay(agenda)
+  await nextTick()
+  // A linha que tinha o foco pode não existir mais
+  if (hadFocus && !daySection.value?.contains(document.activeElement)) {
+    daySection.value?.focus({ preventScroll: true })
+  }
+}
+
+// Com uma gravação em andamento, espera por ela
+const refreshIfOutdated = () => {
+  if (!outdated || saving > 0) return
+  outdated = false
+  refresh()
+}
+
+// Falso se a linha não está mais na tela: outro dia, ou a lista já veio de novo
+const replaceRow = (row, next) => {
+  if (!rows.value.includes(row)) return false
+  rows.value = rows.value.map((item) => (item === row ? next : item))
+  return true
+}
+
+// A linha muda na hora e, se o banco recusar, volta ao que era
+const save = async (row, change, send, spoken) => {
+  if (loading.value || row.saving) return
+  const key = choiceKey.value
+  const changed = { ...row, ...change }
+  const pending = { ...changed, saving: true }
+  if (!replaceRow(row, pending)) return // segundo toque antes de a tela mudar
+  announcement.value = spoken
+  saves += 1
+  saving += 1
+
+  let onScreen
+  let failed = false
+  try {
+    await Promise.all([send(), new Promise((resolve) => setTimeout(resolve, DOUBLE_TAP_MS))])
+    onScreen = replaceRow(pending, changed)
+  } catch (reason) {
+    onScreen = replaceRow(pending, row)
+    announcement.value = ''
+    notificationStore.removeNotification(errorNotice)
+    errorNotice = notificationStore.showError(
+      `A mudança das ${localTime(row.startsAt)} não foi salva. ${reason.message}`,
+      { duration: 8000 },
+    )
+    failed = true
+  }
+  saving -= 1
+
+  // Se falhou, a lista pode estar velha, ou o banco gravou e só a resposta se perdeu.
+  // Quem saiu e voltou pode ter recebido a lista de antes da gravação.
+  const sameDay = route.name === 'agenda' && choiceKey.value === key
+  if (sameDay && (failed || !onScreen)) outdated = true
+  refreshIfOutdated()
+}
+
+const mark = (row, status) => {
+  const what = { attended: 'foi atendido', no_show: 'faltou' }[status] ?? 'sem marca'
+  save(row, { mark: status }, () => setMark(row.id, status), `${row.name} ${what}`)
+}
+
+const block = (row, blocked) =>
+  save(
+    row,
+    { kind: blocked ? 'blocked' : 'free' },
+    () => setBlock(choice.value.professional.id, row.startsAt, blocked),
+    `${localTime(row.startsAt)} ${blocked ? 'bloqueado' : 'livre'}`,
+  )
+
 const retry = () => {
   error.value = null
   // O botão tocado some, e o foco estava nele
@@ -171,7 +301,7 @@ const retry = () => {
 }
 
 watch(
-  () => `${choice.value.professional.id} ${choice.value.day}`,
+  choiceKey,
   () => {
     // Saindo desta tela, a rota muda antes de ela sumir
     if (route.name === 'agenda') load()
@@ -181,6 +311,7 @@ watch(
 
 onBeforeUnmount(() => {
   lastLoad += 1
+  outdated = false
   clearTimeout(slowTimer)
 })
 </script>
@@ -215,7 +346,11 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 0.75rem;
-  margin-bottom: 1rem;
+}
+
+.agenda-notice {
+  margin: 0.375rem 0 1rem;
+  color: var.$text-muted;
 }
 
 h1 {
@@ -270,6 +405,7 @@ h1 {
   top: var.$header-height;
   z-index: 1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -282,6 +418,7 @@ h1 {
 }
 
 h2 {
+  flex: 1;
   font-size: var.$font-size-lg;
   font-weight: 700;
   line-height: 1.25;
@@ -330,6 +467,28 @@ h2 {
   }
 }
 
+.day-summary {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+  min-height: 1.5rem;
+  font-size: var.$font-size-sm;
+  line-height: 1.5rem;
+
+  strong {
+    font-size: var.$font-size-md;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.day-reserved {
+  margin-bottom: 0.5rem;
+  color: var.$text-muted;
+  font-size: var.$font-size-sm;
+}
+
 // As margens dos avisos ficam dentro, e a barra do dia não sai do lugar
 .day-content {
   display: flow-root;
@@ -337,12 +496,16 @@ h2 {
 
 // Altura de um dia cheio, para o rodapé não subir e descer enquanto a agenda não vem
 .day-content.loading {
-  min-height: 55rem;
+  min-height: 62rem;
+
+  @include mx.down(var.$bp-md) {
+    min-height: 74rem;
+  }
 }
 
 .day-loading {
   position: sticky;
-  top: calc(#{var.$header-height} + 60px);
+  top: calc(#{var.$header-height} + 92px);
 }
 
 .day-rows {
