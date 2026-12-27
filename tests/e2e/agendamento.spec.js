@@ -7,10 +7,16 @@ import {
   chooseFirstTime,
   chooseProfessional,
   chooseService,
+  confirmButton,
   dayButtons,
   deleteVisitors,
+  nameField,
+  otherBarber,
+  ownBarber,
+  reachLastStep,
   rpc,
   step,
+  success,
   timeButtons,
   trackVisitors,
 } from './apoio.js'
@@ -26,19 +32,6 @@ test.beforeEach(async ({ page }) => {
 })
 
 test.afterEach(() => deleteVisitors(visitors))
-
-const confirmButton = (page) => page.getByRole('button', { name: 'Confirmar agendamento' })
-const nameField = (page) => page.getByLabel('Seu nome')
-const success = (page) => page.getByRole('heading', { level: 1, name: 'Horário marcado' })
-
-// Vai até a etapa 4 com o primeiro horário livre
-const reachLastStep = async (page, name = 'Ana') => {
-  await page.goto('booking?servico=1')
-  await chooseProfessional(page, 'João Silva')
-  const time = await chooseFirstTime(page)
-  await nameField(page).fill(name)
-  return time
-}
 
 const bookOne = async (page) => {
   await reachLastStep(page)
@@ -80,7 +73,7 @@ test('da Home até "Horário marcado", e continua lá depois de recarregar', asy
   await press(step(page, 1).getByRole('button', { name: 'Corte + Barba' }))
   if (isMobile) await expectBelowHeader(page, step(page, 2))
 
-  await press(step(page, 2).getByRole('button', { name: 'Pedro Santos' }))
+  await press(step(page, 2).getByRole('button', { name: ownBarber().name }))
   await expect(timeButtons(page).first()).toBeVisible()
   if (isMobile) await expectBelowHeader(page, step(page, 3))
 
@@ -102,7 +95,7 @@ test('da Home até "Horário marcado", e continua lá depois de recarregar', asy
     await expect(page.getByRole('definition')).toHaveText([
       'Ana',
       'Corte + Barba',
-      'Pedro Santos',
+      ownBarber().name,
       /^(Segunda|Terça|Quarta|Quinta|Sexta|Sábado), \d+ de [a-zç]+$/,
       time,
       '45 minutos',
@@ -192,7 +185,7 @@ test('horário tomado por outra pessoa: avisa, recarrega e mantém o nome', asyn
   await page.route(rpc('book'), async (route) => {
     sql(`insert into public.bookings
       (id, is_example, customer_name, service_id, professional_id, starts_at, ends_at)
-      values ('${other}', true, 'Outra pessoa', 1, 1, '${startsAt}',
+      values ('${other}', true, 'Outra pessoa', 1, ${ownBarber().id}, '${startsAt}',
         '${startsAt}'::timestamptz + interval '30 minutes');`)
     await page.unroute(rpc('book'))
     await route.continue()
@@ -275,7 +268,7 @@ test('trocar serviço, barbeiro ou dia limpa só a hora', async ({ page }) => {
   // Barbeiro: o dia continua
   await chooseFirstTime(page)
   await expect(nameField(page)).toHaveValue('Ana')
-  await chooseProfessional(page, 'Carlos Oliveira')
+  await chooseProfessional(page, otherBarber().name)
   await expect(pressed(dayButtons(page))).toHaveText(dayName)
   await expect(pressed(timeButtons(page))).toHaveCount(0)
   await expect(step(page, 4)).toHaveCount(0)
@@ -284,12 +277,12 @@ test('trocar serviço, barbeiro ou dia limpa só a hora', async ({ page }) => {
   await chooseFirstTime(page)
   await chooseService(page, 'Barba')
   await expect(pressed(dayButtons(page))).toHaveText(dayName)
-  await expect(pressed(step(page, 2).getByRole('button'))).toContainText('Carlos Oliveira')
+  await expect(pressed(step(page, 2).getByRole('button'))).toContainText(otherBarber().name)
   await expect(pressed(timeButtons(page))).toHaveCount(0)
 
   // Tocar no mesmo barbeiro não apaga nada
   await chooseFirstTime(page)
-  await chooseProfessional(page, 'Carlos Oliveira')
+  await chooseProfessional(page, otherBarber().name)
   await expect(pressed(timeButtons(page))).toHaveCount(1)
   await expect(nameField(page)).toHaveValue('Ana')
 

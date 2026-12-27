@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   addDays,
   bookableDays,
+  currentWorkday,
+  fillDay,
   formatDay,
   formatDayShort,
   localDay,
@@ -71,6 +73,60 @@ describe('virada de ano', () => {
   })
 })
 
+describe('dia em que a agenda abre', () => {
+  it.each([
+    ['segunda, meia-noite', '2027-01-04T03:00:00Z', '2027-01-04'],
+    ['segunda, 18h59', '2027-01-04T21:59:00Z', '2027-01-04'],
+    ['segunda, 19h em ponto, já fechada', '2027-01-04T22:00:00Z', '2027-01-05'],
+    ['segunda, 21h, já terça em UTC', '2027-01-05T00:00:00Z', '2027-01-05'],
+    ['sexta, 19h: sábado abre', '2027-01-08T22:00:00Z', '2027-01-09'],
+    ['sábado, 16h59', '2027-01-09T19:59:00Z', '2027-01-09'],
+    ['sábado, 17h30: pula o domingo', '2027-01-09T20:30:00Z', '2027-01-11'],
+    ['domingo de manhã', '2027-01-10T13:00:00Z', '2027-01-11'],
+    ['31 de dezembro, 21h: já é o ano novo', '2027-01-01T00:00:00Z', '2027-01-01'],
+  ])('%s', (_, now, day) => {
+    vi.setSystemTime(now)
+    expect(currentWorkday()).toBe(day)
+  })
+})
+
+describe('linhas do dia', () => {
+  // O banco manda os instantes assim, em UTC: 12h lá são 9h na barbearia
+  const at = (time) => `2027-01-04T${time}:00+00:00`
+  const row = (kind, start, end) => ({ kind, startsAt: at(start), endsAt: at(end) })
+  const summary = (agenda) =>
+    fillDay(agenda).map(({ kind, startsAt }) => `${localTime(startsAt)} ${kind}`)
+
+  it('dia vazio: um bloco livre a cada 30 minutos, da abertura ao fechamento', () => {
+    const rows = summary({ opensAt: at('12:00'), closesAt: at('22:00'), rows: [] })
+    expect(rows).toHaveLength(20)
+    expect(rows[0]).toBe('09:00 free')
+    expect(rows.at(-1)).toBe('18:30 free')
+  })
+
+  it('quem ocupa mais de um bloco fica em uma linha só', () => {
+    const rows = [
+      row('example', '12:00', '12:30'),
+      row('own', '13:00', '14:00'),
+      row('reserved', '14:00', '14:30'),
+      row('example', '15:00', '16:00'),
+    ]
+    expect(summary({ opensAt: at('12:00'), closesAt: at('16:00'), rows })).toEqual([
+      '09:00 example',
+      '09:30 free',
+      '10:00 own',
+      '11:00 reserved',
+      '11:30 free',
+      '12:00 example',
+    ])
+  })
+
+  it('leva inteiras as linhas que vieram do banco', () => {
+    const own = { ...row('own', '12:00', '12:30'), id: 'a', serviceId: 1, name: 'Ana' }
+    expect(fillDay({ opensAt: at('12:00'), closesAt: at('12:30'), rows: [own] })).toEqual([own])
+  })
+})
+
 describe('formatação', () => {
   it('escreve o dia por extenso e curto', () => {
     expect(formatDay('2027-01-04')).toBe('Segunda, 4 de janeiro')
@@ -92,12 +148,19 @@ describe('formatação', () => {
 // O fuso é lido quando o Node abre: só dá para trocar em outro processo
 describe('fuso do aparelho', () => {
   const script = `
-    import { bookableDays, formatDay, formatDayShort, localDay, localTime, weekday } from './src/utils/dates.js'
+    import { bookableDays, currentWorkday, fillDay, formatDay, formatDayShort, localDay, localTime, weekday } from './src/utils/dates.js'
     const at = '2027-01-05T00:30:00Z'
     const day = localDay(at)
+    const RealDate = Date
+    globalThis.Date = class extends RealDate {
+      constructor(...args) {
+        super(...(args.length ? args : [at]))
+      }
+    }
+    const rows = fillDay({ opensAt: '2027-01-05T12:00:00Z', closesAt: '2027-01-05T13:00:00Z', rows: [] })
     console.log(JSON.stringify([
       new Date(at).getHours(), day, localTime(at), formatDay(day), formatDayShort(day), weekday(day),
-      bookableDays().length,
+      bookableDays().length, currentWorkday(), rows.map(({ startsAt }) => localTime(startsAt)),
     ]))`
 
   it.each([
@@ -117,6 +180,8 @@ describe('fuso do aparelho', () => {
       'Seg 4/1',
       1,
       7,
+      '2027-01-05',
+      ['09:00', '09:30'],
     ])
   })
 })

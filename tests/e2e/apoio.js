@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { sql } from '../helpers/db.js'
 import { LOCAL_URL } from '../helpers/local.js'
 
@@ -36,6 +36,14 @@ export const deleteVisitors = (ids) => {
   if (ids.length > 0) sql(`delete from auth.users where id in ('${ids.join("','")}');`)
 }
 
+// Cada projeto marca só com o seu barbeiro, e assim o celular e o desktop podem
+// rodar ao mesmo tempo, em dois processos, sem disputar horário
+const joao = { id: 1, name: 'João Silva' }
+const carlos = { id: 3, name: 'Carlos Oliveira' }
+const isDesktop = () => test.info().project.name === 'desktop'
+export const ownBarber = () => (isDesktop() ? carlos : joao)
+export const otherBarber = () => (isDesktop() ? joao : carlos)
+
 export const step = (page, number) =>
   page.locator('.step').filter({ has: page.getByRole('heading', { name: `${number}. ` }) })
 
@@ -59,5 +67,18 @@ export const chooseFirstTime = async (page) => {
   const button = timeButtons(page).first()
   const time = (await button.innerText()).trim()
   await button.click()
+  return time
+}
+
+export const confirmButton = (page) => page.getByRole('button', { name: 'Confirmar agendamento' })
+export const nameField = (page) => page.getByLabel('Seu nome')
+export const success = (page) => page.getByRole('heading', { level: 1, name: 'Horário marcado' })
+
+// Vai até a etapa 4 com o primeiro horário livre do barbeiro deste projeto
+export const reachLastStep = async (page, name = 'Ana') => {
+  await page.goto('booking?servico=1')
+  await chooseProfessional(page, ownBarber().name)
+  const time = await chooseFirstTime(page)
+  await nameField(page).fill(name)
   return time
 }

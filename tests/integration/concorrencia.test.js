@@ -1,86 +1,58 @@
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { promisify } from 'node:util'
-import { createClient } from '@supabase/supabase-js'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { sql } from '../helpers/db.js'
-import { LOCAL_KEY, LOCAL_URL } from '../helpers/local.js'
+import {
+  anon,
+  book,
+  clearBookings,
+  createVisitors,
+  freeSlots,
+  idList,
+  outcome,
+  removeVisitors,
+  tally,
+} from './apoio.js'
 
 const TABLES = ['services', 'professionals', 'professional_services', 'bookings']
 
-const newClient = () => createClient(LOCAL_URL, LOCAL_KEY, { auth: { persistSession: false } })
-
-const anon = newClient()
 let visitors = []
 
-const visitorIds = () => visitors.map(({ id }) => `'${id}'`).join(',')
+// Os exemplos ocupam parte de cada dia: em vez de hora fixa, o último horário livre
+const lastSlot = async (service, professional) => (await freeSlots(service, professional)).at(-1)
 
-const book = (visitor, slot, { id = randomUUID(), service = 1, professional = 1 } = {}) =>
-  visitor.client.rpc('book', {
-    p_id: id,
-    p_service: service,
-    p_professional: professional,
-    p_starts_at: slot,
-    p_name: 'Teste',
-  })
-
-// "200" ou "400 SLOT_TAKEN": o status HTTP entra junto para um 5xx nunca passar
-const outcome = ({ status, error }) => (error ? `${status} ${error.message}` : String(status))
-
-const tally = (responses) =>
-  responses.map(outcome).reduce((all, key) => ({ ...all, [key]: (all[key] ?? 0) + 1 }), {})
-
-async function freeSlots(service, professional) {
-  const { data, error } = await anon.rpc('get_free_slots', {
-    p_service: service,
-    p_professional: professional,
-  })
-  expect(error).toBeNull()
-  return data
-}
-
-// 10:00 e 10:30 de São Paulo (UTC-3) do último dia em que os dois estão livres
-async function lastMorning(service, professional) {
+// Os dois últimos inícios livres separados por 30 minutos
+async function lastPair(service, professional) {
   const slots = await freeSlots(service, professional)
-  const day = slots
-    .filter((slot) => slot.includes('T13:00'))
-    .map((slot) => slot.slice(0, 10))
-    .findLast((date) => slots.some((slot) => slot.startsWith(`${date}T13:30`)))
-  return [`${day}T13:00:00+00:00`, `${day}T13:30:00+00:00`]
+  const first = slots.findLastIndex(
+    (slot, index) => Date.parse(slots[index + 1]) - Date.parse(slot) === 30 * 60_000,
+  )
+  expect(first, 'nenhum par de horários seguidos livre').toBeGreaterThanOrEqual(0)
+  return slots.slice(first, first + 2)
 }
-
-const clearBookings = () =>
-  sql(`delete from public.bookings where visitor_id in (${visitorIds()});`)
 
 beforeAll(async () => {
-  visitors = await Promise.all(
-    Array.from({ length: 10 }, async () => {
-      const client = newClient()
-      const { data, error } = await client.auth.signInAnonymously()
-      if (error) throw error
-      return { client, id: data.user.id }
-    }),
-  )
+  visitors = await createVisitors(10)
 })
 
-afterEach(clearBookings)
+afterEach(() => clearBookings(visitors))
 
-// Só os visitantes daqui: outros testes podem estar usando o mesmo banco
-afterAll(() => sql(`delete from auth.users where id in (${visitorIds()});`))
+afterAll(() => removeVisitors(visitors))
 
 describe('disputa por horário', () => {
   it('10 visitantes no mesmo horário, 20 vezes: 1 consegue e 9 recebem SLOT_TAKEN', async () => {
-    const [slot] = await lastMorning(1, 1)
+    const slot = await lastSlot(1, 1)
 
     for (let round = 1; round <= 20; round++) {
       const responses = await Promise.all(visitors.map((visitor) => book(visitor, slot)))
       expect(tally(responses), `rodada ${round}`).toEqual({ 200: 1, '400 SLOT_TAKEN': 9 })
-      clearBookings()
+      clearBookings(visitors)
     }
   })
 
-  it('horários que se cruzam (45 min às 10:00 e às 10:30), 20 vezes: só 1 consegue', async () => {
-    const slots = await lastMorning(3, 2)
+  it('horários que se cruzam (45 min, com início a 30 min um do outro), 20 vezes: só 1 consegue', async () => {
+    const slots = await lastPair(3, 2)
 
     for (let round = 1; round <= 20; round++) {
       const responses = await Promise.all(
@@ -89,7 +61,7 @@ describe('disputa por horário', () => {
         ),
       )
       expect(tally(responses), `rodada ${round}`).toEqual({ 200: 1, '400 SLOT_TAKEN': 9 })
-      clearBookings()
+      clearBookings(visitors)
     }
   })
 })
@@ -103,12 +75,12 @@ describe('mesma pessoa ao mesmo tempo', () => {
         slots.map((slot) => book(visitors[0], slot, { professional: 3 })),
       )
       expect(tally(responses), `rodada ${round}`).toEqual({ 200: 2, '400 LIMIT_REACHED': 3 })
-      clearBookings()
+      clearBookings(visitors)
     }
   })
 
   it('dois toques em Confirmar: 1 agendamento e duas respostas iguais de sucesso', async () => {
-    const [slot] = await lastMorning(1, 3)
+    const slot = await lastSlot(1, 3)
 
     for (let round = 1; round <= 10; round++) {
       const id = randomUUID()
@@ -121,7 +93,7 @@ describe('mesma pessoa ao mesmo tempo', () => {
       expect(sql(`select id from public.bookings where visitor_id = '${visitors[0].id}';`)).toEqual(
         [id],
       )
-      clearBookings()
+      clearBookings(visitors)
     }
   })
 })
@@ -130,7 +102,7 @@ describe('limpeza durante um agendamento', () => {
   it('visitante antigo que está agendando na hora da limpeza não perde o horário', async () => {
     const visitorId = randomUUID()
     const bookingId = randomUUID()
-    const slot = (await freeSlots(1, 2)).at(-1)
+    const slot = await lastSlot(1, 2)
     sql(`insert into auth.users (id, is_anonymous, created_at)
       values ('${visitorId}', true, now() - interval '8 days');`)
 
@@ -165,7 +137,7 @@ describe('limpeza durante um agendamento', () => {
 describe('acesso direto pela API', () => {
   it('B não lê a linha de A', async () => {
     const [a, b] = visitors
-    const [slot] = await lastMorning(1, 1)
+    const slot = await lastSlot(1, 1)
     const id = randomUUID()
     expect(outcome(await book(a, slot, { id }))).toBe('200')
 
@@ -184,12 +156,12 @@ describe('acesso direto pela API', () => {
   })
 
   it.each(TABLES)('gravar direto em %s é recusado, com e sem sessão', async (table) => {
-    const [slot] = await lastMorning(1, 1)
+    const slot = await lastSlot(1, 1)
     const id = randomUUID()
     expect(outcome(await book(visitors[0], slot, { id }))).toBe('200')
 
     // Em bookings, só as linhas daqui: outros testes podem estar agendando
-    const scope = table === 'bookings' ? `where visitor_id in (${visitorIds()})` : ''
+    const scope = table === 'bookings' ? `where visitor_id in (${idList(visitors)})` : ''
     const snapshot = () => sql(`select t from public.${table} t ${scope} order by t::text;`)
     const samples = {
       services: { id: 9, name: 'Intruso', duration_min: 30, price_cents: 1 },
@@ -232,7 +204,7 @@ describe('acesso direto pela API', () => {
   })
 
   it('sem sessão não agenda', async () => {
-    const [slot] = await lastMorning(1, 1)
+    const slot = await lastSlot(1, 1)
     const { error, status } = await book({ client: anon }, slot)
     expect([status, error.code]).toEqual([401, '42501'])
   })

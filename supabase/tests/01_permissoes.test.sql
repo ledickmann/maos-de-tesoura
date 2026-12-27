@@ -65,7 +65,7 @@ select set_eq(
   $$,
   $$
     values ('get_free_slots', 'anon'), ('get_free_slots', 'authenticated'),
-           ('book', 'authenticated'), ('ping', 'anon')
+           ('book', 'authenticated'), ('get_day_agenda', 'authenticated'), ('ping', 'anon')
   $$,
   'só as funções previstas, cada uma só para quem deve chamar'
 );
@@ -162,6 +162,12 @@ select lives_ok($$ select public.ping() $$, 'sem sessão: executa ping');
 select throws_ok(
   $$ select private.cleanup() $$, '42501', null, 'sem sessão: não executa a limpeza'
 );
+select throws_ok(
+  $$ select public.get_day_agenda(1, current_date) $$, '42501', null, 'sem sessão: não vê a agenda'
+);
+select throws_ok(
+  $$ select private.seed_examples() $$, '42501', null, 'sem sessão: não gera exemplos'
+);
 
 -- Visitante A
 reset role;
@@ -193,6 +199,14 @@ select throws_ok(
   $$ select public.ping() $$, '42501', null, 'visitante A: não executa ping'
 );
 select lives_ok($$ select public.get_free_slots(1, 1) $$, 'visitante A: vê os horários livres');
+select lives_ok(
+  $$ select public.get_day_agenda(1, (now() at time zone 'America/Sao_Paulo')::date) $$,
+  'visitante A: vê a agenda de hoje'
+);
+select throws_ok(
+  $$ select private.day_agenda('b0000000-0000-4000-8000-000000000001', 1, current_date) $$,
+  '42501', null, 'visitante A: não vê a agenda como se fosse B'
+);
 
 -- Visitante B
 select set_config('request.jwt.claims',
@@ -220,6 +234,10 @@ select is_empty('select 1 from public.bookings', 'token sem usuário: não lê n
 select throws_ok(
   $$ select public.book(gen_random_uuid(), 1, 1, now(), 'Ana') $$,
   'P0001', 'NO_SESSION', 'token sem usuário: book devolve NO_SESSION'
+);
+select throws_ok(
+  $$ select public.get_day_agenda(1, (now() at time zone 'America/Sao_Paulo')::date) $$,
+  'P0001', 'NO_SESSION', 'token sem usuário: a agenda devolve NO_SESSION'
 );
 
 reset role;
