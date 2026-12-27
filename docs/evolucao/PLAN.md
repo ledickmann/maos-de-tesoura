@@ -2,7 +2,7 @@
 
 Plano para uma sessão de construção que **não viu a entrevista**. Tudo o que muda o resultado está decidido aqui. Conferido no código em 27/12/2026, commit `59dedcf` da `develop` (mesmos arquivos da `main` publicada).
 
-**Aprovar este plano só autoriza salvá-lo no repositório.** A construção começa em outra sessão, quando o Lucas pedir.
+**A construção foi autorizada em 27/12/2026**, com os ajustes de execução da seção "Orquestração". As decisões abaixo não mudaram.
 
 ## Contexto
 
@@ -49,7 +49,7 @@ O Mãos de Tesoura é o site de demonstração de uma barbearia fictícia, ligad
 - **Componentes:** `ErrorMessage.vue` (tem `title`, `message` e o evento `retry`), `LoadingSpinner.vue`, `NotificationSystem.vue`, com `stores/notification.js`.
 - **Estilo:** tokens de `_variables.scss`, mixins `down`/`up`, `.btn*` e `.form-*`. A etiqueta de exemplo vira o componente `ExampleTag.vue`, com o visual de `.section-tag` (`HomeView.vue:508`), que hoje só vale dentro de `.about-content`.
 - **Utilitário:** `formatPrice` em `src/utils/format.js`.
-- **`CLAUDE.md`** da branch `claude/new-session-ltb6dk`: vale, proíbe o link da sessão no GitHub. Entra na fase 1.
+- **`CLAUDE.md`** da branch `claude/new-session-ltb6dk`: vale, proíbe o link da sessão no GitHub. Trazido como está antes da fase 1.
 - **`backup/develop-2026-10-19`:** nada a aproveitar. A galeria repete duas fotos, e o fluxo é mais simples que o atual.
 
 ## Defeitos da auditoria
@@ -167,7 +167,7 @@ Códigos: `SLOT_TAKEN`, `INVALID_SLOT`, `INVALID_NAME`, `LIMIT_REACHED`, `TOO_LA
 | `src/services/bookingApi.js` | Único arquivo que fala com o Supabase: importa o cliente sob demanda, aplica o limite de 8 s e traduz os erros |
 | `.env` (versionado) | Só `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`, que são públicas. `.env.local` já é ignorado e serve para o banco local |
 | `scripts/spa-fallback.mjs` | Depois do build, copia `index.html` para `404.html` e para `<rota>.html` de cada rota fixa |
-| `supabase/` | `config.toml`, `migrations/` e `tests/` |
+| `supabase/` | `config.jsonc` (é o que a CLI 3.8.0 cria, não `config.toml`), `migrations/` e `tests/` |
 | `tests/unit`, `tests/integration`, `tests/e2e` | Vitest e Playwright |
 | `.github/workflows/testes.yml`, `manter-acordado.yml` | Testes a cada push e PR; consulta periódica |
 
@@ -184,14 +184,16 @@ No painel, em `https://supabase.com/dashboard`:
 3. Deixe *Enable Data API* **ligada**: é por ela que o site conversa com o banco. Se aparecer *Automatically expose new tables*, deixe **desligada**.
 4. **Authentication → Sign In / Providers:** ligue *Allow anonymous sign-ins* e desligue o provedor *Email*. Deixe ligada a opção que permite novos usuários.
 5. Se algum passo pedir cartão ou mostrar custo, **pare** e avise a sessão.
-6. No chat da construção, escreva "projeto criado". A sessão busca o endereço e a chave **pública** pelo conector.
+6. O Lucas avisa que o projeto existe. A sessão mostra o `ref` que o conector achou e **espera a autorização por escrito** para gravar nele. Só depois busca o endereço e a chave **pública**.
 7. Aprove o cartão que libera o endereço `<projeto>.supabase.co` na rede da sessão.
 
 **Antes de iniciar qualquer workflow, com o Lucas presente**, a sessão testa o caminho inteiro no projeto novo:
 - pelo conector, a **primeira migração de verdade** (`alter default privileges`, extensões e schema `private`), com o arquivo já no repositório;
 - por `execute_sql`, uma tabela temporária com `grant select`, uma linha gravada e apagada;
 - login anônimo e leitura de `/rest/v1/<tabela temporária>`, que prova a Data API. A raiz `/rest/v1/` responde 401 para a chave pública mesmo com tudo certo;
-- remoção da tabela temporária, também por `execute_sql`, para não sujar o histórico de migrações.
+- remoção da tabela temporária, também por `execute_sql`, para não sujar o histórico de migrações. São **duas remoções seguidas** (a linha e a tabela), para saber se cada uma pede confirmação.
+
+Quando nada mais depender do Lucas, a sessão escreve "pode sair".
 
 Se alguma ferramenta pedir confirmação, o Lucas libera nesse momento, para a construção não parar de madrugada esperando. Se apagar sempre pedir confirmação, a limpeza dos testes passa a usar uma função `private` própria.
 
@@ -200,6 +202,8 @@ Se alguma ferramenta pedir confirmação, o Lucas libera nesse momento, para a c
 ## Fases
 
 **Branches:** a construção parte da branch deste plano. Cada fase tem a sua (`feat/evolucao-1-basico`, `feat/evolucao-2-conteudo`…), criada a partir da anterior. O Lucas abre os PRs para a `develop` **na ordem** e usa *Create a merge commit*, não *squash*, porque uma branch contém a anterior. Se o ambiente impuser uma branch única, fazer as fases nela, em ordem, e avisar.
+
+**Durante a fase:** commit e push a cada parte que passar nos testes, com o `PROGRESSO.md` em dia. Só o que foi enviado sobrevive se a máquina for reciclada.
 
 **No fim de cada fase:** testes verdes, conferência dos agentes, migração aplicada no projeto real, README atualizado, `docs/evolucao/PROGRESSO.md` (fase, commit, provas, pendências do Lucas), commit e push. Depois, seguir para a próxima. O texto do PR vai no chat.
 
@@ -224,7 +228,7 @@ Se alguma ferramenta pedir confirmação, o Lucas libera nesse momento, para a c
 - **Rolagem:** `scrollBehavior` no roteador leva ao topo e respeita o voltar.
 - **Recarregar:** `scripts/spa-fallback.mjs` no comando `build`.
 - **Usuário do GitHub:** `README.md:11`, `:63`; `AssinaturaTraco.vue:22`; `FooterComponent.vue:19`; `ContatoView.vue:187`.
-- **`CLAUDE.md`**, trazido como está da branch citada.
+- **`CLAUDE.md`**, trazido como está da branch citada (já feito, antes da fase).
 - **Workflows** `testes.yml` e `manter-acordado.yml`.
 
 **Pronto quando**
@@ -381,14 +385,12 @@ Se alguma ferramenta pedir confirmação, o Lucas libera nesse momento, para a c
 - **Concorrência (`tests/integration`):** 10 sessões anônimas chamando `book` ao mesmo tempo.
 - **Navegação (`yarn test:e2e`):** Playwright a 390 e 1440 px, sobre o `dist/` servido por um servidor que imita o Pages: devolve `404.html` com status 404 e acha `/servicos` em `servicos.html`. O `vite preview` não serve, porque esconde o B16.
 - **Onde roda:** banco local com `supabase start`, **nunca no projeto real**. O `.env` versionado aponta para a produção; por isso o script de teste e o `testes.yml` definem as `VITE_*` locais antes do build, e os testes abortam se o endereço não for local.
-- **`supabase/config.toml`:** login anônimo ligado e limite alto de logins, só no local. O padrão é desligado e 30 por hora, e os testes falhariam sem motivo aparente.
+- **`supabase/config.jsonc`:** login anônimo ligado e limite alto de logins, só no local. O padrão é desligado e 30 por hora, e os testes falhariam sem motivo aparente.
 - **No GitHub:** roda em todo push de `feat/**`, `fix/**` e `claude/**` e em todo PR, sem nenhum segredo.
-- **Docker na sessão:** está instalado, mas o serviço vem parado. Iniciar antes de `supabase start`. Se não subir em três tentativas:
-  - os testes automáticos ficam no GitHub Actions, acionados pelo push;
-  - só a conferência manual no navegador usa o projeto real, com no máximo 30 logins por hora, e apaga o que criou no fim.
+- **Docker na sessão:** testado neste ambiente em 27/12/2026. `dockerd` e `npx supabase start` (versão 3.8.0) sobem, com pgTAP, `pg_cron`, `btree_gist` e login anônimo. O serviço vem parado: iniciar antes, e ligar os dois de novo se a máquina reiniciar. Falhas de download antes de a CLI passar para o Docker Hub são esperadas. Se um dia não subir em três tentativas, os testes automáticos ficam no GitHub Actions, acionados pelo push.
 - **No projeto real,** no fim de cada fase: comparar as migrações, conferir os avisos de segurança do Supabase, fazer um agendamento completo e apagar o que o teste criou. São esperados e **não** devem ser "resolvidos": função `security definer` executável (as da tabela acima), RLS sem política (`services`, `professionals`, `professional_services`, fechadas de propósito) e login anônimo permitido. Outro aviso de nível erro precisa ser corrigido; os demais, anotados em `PROGRESSO.md`.
 
-**Fluxo sugerido por fase:** a sessão principal escreve e testa. Depois, um workflow com 2 agentes em paralelo: o conferente, que recebe a fase do plano e o diff e usa o site no navegador, e o testador do banco, nas fases 1, 3, 4 e 5. A sessão corrige e repete a conferência só do que mudou.
+**Fluxo por fase:** está em "Orquestração".
 
 ## Riscos
 
@@ -401,18 +403,30 @@ Se alguma ferramenta pedir confirmação, o Lucas libera nesse momento, para a c
 | Chave secreta vazar | Nenhuma é usada. Os testes procuram `sb_secret_` e `service_role` com valor no repositório e no `dist/` |
 | Rota fixa servida sem `.html` no Pages | O `404.html` cobre o caso. Conferir depois de publicar |
 
-**Ainda não testado:** o SQL deste plano não foi executado, e não se sabe se o Docker sobe no ambiente da construção.
+**Ainda não testado:** o SQL deste plano não foi executado.
 
 ---
 
 ## Orquestração
 
-A construção vai rodar com ultracode, para trabalhar por mais tempo sem mim. O plano precisa deixar decidido tudo o que mudaria o resultado, porque ninguém responde pergunta no meio de um workflow.
-- Você comanda e responde pelo resultado. Use até 2 agentes ao mesmo tempo, ou 3 se precisar, contando os dos workflows.
-- Nesta sessão, um agente que não viu a nossa conversa critica o plano antes de eu ler, em no máximo duas rodadas.
-- Na construção, um agente que não escreveu o código confere cada fase contra o plano e usa o site no navegador, em 390 e 1440 px, tocando em cada botão. Outro testa as regras do banco, tentando ler e gravar o que não deveria.
+A construção roda com ultracode e sem o Lucas por perto depois do "pode sair".
+
+**Execução**
+- A sessão principal comanda e responde pelo resultado. Só ela grava no Supabase real e faz commit e push. Os agentes usam o banco local.
+- Uma fase por vez, na ordem. Um workflow curto por etapa, nunca um só para as sete fases. Agentes em paralelo só em partes que não mexem nos mesmos arquivos: até 2 ao mesmo tempo, ou 3 se precisar.
+- Reler o plano e o `PROGRESSO.md` no começo de cada fase.
+- Uma branch por fase, a partir de `feat/evolucao-1-basico`. Nada de push em `main`, `develop` ou `gh-pages`, nem `yarn deploy`. PR e merge são do Lucas.
+
+**Conferência no fim de cada fase**
+- Um agente compara a fase com o plano e usa o site no navegador, a 390 e 1440 px, tocando em cada botão. Outro testa as regras do banco, nas fases 1, 3, 4 e 5, tentando ler e gravar o que não deveria.
+- Cada um recebe o caminho do plano, a fase, o diff e os endereços locais.
 - Quem confere não edita. Devolve só o que afeta o funcionamento, a segurança ou o combinado, com a prova, sem questão de estilo.
-- Uma fase por vez, com commit e push no fim de cada uma, para eu poder parar e retomar.
+- A sessão principal confirma cada achado no código antes de corrigir e reconfere só o que mudou, em no máximo duas rodadas. Agente sem resultado conta como "não conferido".
+
+**Pronto quando**
+- Cada item de "Pronto quando" tem no `PROGRESSO.md` o comando e a saída, ou a captura. Sem prova, o item fica como "não testado".
+- O que só o Lucas confere vira uma lista para ele e não trava a fase.
+- Os testes do que mudou rodam uma vez, e todos rodam uma vez no fim da fase. Em migração, permissão e concorrência, conferir o quanto precisar. Não pular nem afrouxar teste para passar.
 
 ## Limites
 
@@ -425,4 +439,6 @@ A construção vai rodar com ultracode, para trabalhar por mais tempo sem mim. O
 
 ## Autonomia
 
-Decida sozinho só o que é pequeno e fácil de desfazer. Pare e pergunte antes de mudar a arquitetura, trazer tecnologia nova além do Supabase, apagar, publicar ou sair do combinado. Depois de três tentativas sem passar na mesma verificação, pare e conte o que tentou. No fim, conte o que decidiu sem me perguntar.
+Depois do "pode sair", ninguém responde: não parar entre fases nem para resumir. Decidir sozinho só o que é pequeno e fácil de desfazer. Parar antes de mudar a arquitetura, trazer tecnologia nova além do Supabase, gerar cobrança, publicar ou sair do combinado. Apagar só o que os próprios testes criarem.
+
+Se a mesma verificação falhar três vezes, ou se uma ação for bloqueada, não insistir nem contornar: enviar o que existe, anotar no `PROGRESSO.md`, fazer o que não depende disso e contar ao Lucas. No fim, contar o que foi decidido sem perguntar.
