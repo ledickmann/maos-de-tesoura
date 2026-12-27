@@ -1,0 +1,1 @@
+import{B as e,N as t,R as n,X as r,_ as i,j as a}from"./index-C5hgdO_s.js";var o=i({__name:`ExampleTag`,props:{compact:Boolean},setup(i){return(o,s)=>(n(),a(`span`,{class:r([`example-tag`,{"example-tag--compact":i.compact}])},[e(o.$slots,`default`,{},()=>[s[0]||(s[0]=t(`Exemplo`,-1))],!0)],2))}},[[`__scopeId`,`data-v-49402168`]]);export{o as t};
