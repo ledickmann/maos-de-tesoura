@@ -50,20 +50,20 @@ Depoimentos e números trazem a etiqueta "Exemplo". Contato, newsletter, WhatsAp
 ## Tecnologias
 
 - [Vue 3](https://vuejs.org/) com `<script setup>` e Composition API
-- [Vue Router 4](https://router.vuejs.org/), em modo history
-- [Pinia 3](https://pinia.vuejs.org/) para o estado: agendamento, depoimentos e notificações
+- [Vue Router 5](https://router.vuejs.org/), em modo history
+- [Pinia 4](https://pinia.vuejs.org/) para o estado: agendamento, depoimentos e notificações
 - [Supabase](https://supabase.com/) (Postgres, login anônimo e API) para a agenda; o cliente só é baixado nas telas que a usam
-- [Vite 6](https://vite.dev/) para o servidor de desenvolvimento e o build
+- [Vite 8](https://vite.dev/) para o servidor de desenvolvimento e o build
 - [Sass](https://sass-lang.com/), com módulos `@use`/`@forward`
 - [Font Awesome 6](https://fontawesome.com/) e Google Fonts (Archivo Black, Bungee Hairline e Hanken Grotesk), carregados por CDN no `index.html`
 - [Vitest](https://vitest.dev/), [Playwright](https://playwright.dev/) e [pgTAP](https://pgtap.org/) para os testes
-- [Prettier](https://prettier.io/) para formatação e [ESLint](https://eslint.org/) com `eslint-plugin-vue` (veja as [limitações](#limitações-conhecidas))
+- [Prettier](https://prettier.io/) para formatação e [ESLint](https://eslint.org/) com `eslint-plugin-vue`
 
 ## Começando
 
 ### Pré-requisitos
 
-- **Node.js** 22 ou mais recente (exigência do `@supabase/supabase-js`)
+- **Node.js** 22 (a partir da 22.13), 24 ou 26, as versões que o ESLint e o Vitest aceitam
 - **Docker**, só para o banco local e os testes que usam o banco
 - **Yarn 1.22**: a versão está fixada em `packageManager` no `package.json`. Com o Corepack, basta rodar `corepack enable`.
 
@@ -141,7 +141,7 @@ Na primeira vez, rode `yarn playwright install chromium`. Os testes se recusam a
 | `yarn deploy`  | Roda o build e publica o `dist/` na `gh-pages` à mão; o workflow faz isso a cada push na `main` (veja [Deploy](#deploy)) |
 | `yarn test`    | Testes das regras; os outros estão em [Testes](#testes)                                                                  |
 | `yarn format`  | Formata `src/` com o Prettier                                                                                            |
-| `yarn lint`    | Roda o ESLint com `--fix`. Hoje falha (veja as [limitações](#limitações-conhecidas))                                     |
+| `yarn lint`    | Roda o ESLint com `--fix`                                                                                                |
 
 Para conferir a formatação sem alterar arquivos: `npx prettier --check src/`.
 
@@ -256,9 +256,10 @@ As mensagens de commit seguem o padrão `tipo: descrição` (`feat`, `fix`, `sty
 ## Limitações conhecidas
 
 - **É uma demonstração.** Contato e newsletter não enviam nada, e o agendamento não gera atendimento.
-- **`yarn lint` falha** com `Cannot find module 'vue-eslint-parser'`. Desde a versão 10, o `eslint-plugin-vue` pede essa dependência à parte, e ela ainda não está no `package.json`.
+- **Celular antigo:** o site é feito para funcionar a partir do Safari 14 e do Chrome 87. O build adapta a sintaxe (`build.target`, no `vite.config.js`), e `src/utils/oldBrowsers.js` completa as funções que faltam.
+- **Duas dependências esperam:** o Sass fica na versão 1 até o Vite aceitar a 2, e o Playwright, na 1.63, a que funciona no Claude Code na web.
 
-As atualizações de dependências sugeridas estão na seção 15 da [auditoria](docs/ux-audit/AUDIT.md). Os 19 defeitos da seção 14 estão sendo corrigidos no [plano da evolução](docs/evolucao/PLAN.md).
+As sugestões de dependências de outubro de 2026 estão na seção 15 da [auditoria](docs/ux-audit/AUDIT.md). Os 19 defeitos da seção 14 estão sendo corrigidos no [plano da evolução](docs/evolucao/PLAN.md).
 
 ## Próximos passos
 

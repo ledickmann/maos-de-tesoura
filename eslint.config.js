@@ -22,6 +22,12 @@ export default [
     },
   },
 
+  {
+    name: 'app/node',
+    files: ['*.config.js', 'scripts/**', 'tests/**'],
+    languageOptions: { globals: globals.node },
+  },
+
   js.configs.recommended,
   ...pluginVue.configs['flat/essential'],
   skipFormatting,
