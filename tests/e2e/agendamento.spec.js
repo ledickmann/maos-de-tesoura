@@ -143,6 +143,22 @@ test('confirmação que não existe explica e oferece agendar de novo', async ({
   }
 })
 
+test('quem sai da tela enquanto confirma não é puxado de volta', async ({ page }) => {
+  await page.route(rpc('book'), async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.continue()
+  })
+  await reachLastStep(page)
+  await confirmButton(page).click()
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Contato' }).click()
+  await page.getByLabel('Nome Completo').fill('Digitando')
+
+  await expect(page.getByText('Horário marcado.')).toBeVisible()
+  await expect(page).toHaveURL(/contato$/)
+  await expect(page.getByLabel('Nome Completo')).toHaveValue('Digitando')
+  expect(countBookings()).toBe(1)
+})
+
 test('dois toques rápidos em "Confirmar" criam um só', async ({ page }) => {
   await reachLastStep(page)
   await confirmButton(page).evaluate((button) => {

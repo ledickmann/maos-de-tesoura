@@ -299,15 +299,17 @@ begin
   delete from public.bookings
   where not is_example and created_at < p_now - interval '7 days';
 
-  -- Espera quem está agendando agora. Sem isto, o delete abaixo não veria o
-  -- agendamento recém-gravado e o apagaria junto com o usuário.
+  -- Vale para qualquer usuário, não só os anônimos: o site não tem contas, e
+  -- quem chamar a API à mão pode pôr um e-mail na própria sessão. Sem isto,
+  -- esse e-mail ficaria guardado para sempre.
+  -- A trava espera quem está agendando agora. Sem ela, o delete abaixo não
+  -- veria o agendamento recém-gravado e o apagaria junto com o usuário.
   perform 1 from auth.users u
-  where u.is_anonymous and u.created_at < p_now - interval '7 days'
+  where u.created_at < p_now - interval '7 days'
   for update;
 
   delete from auth.users u
-  where u.is_anonymous
-    and u.created_at < p_now - interval '7 days'
+  where u.created_at < p_now - interval '7 days'
     and not exists (select 1 from public.bookings b where b.visitor_id = u.id);
 end;
 $$;

@@ -168,11 +168,13 @@ import ErrorMessage from '@/components/ErrorMessage.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import { getService, services } from '@/data/catalog'
 import { useBookingStore } from '@/stores/booking'
+import { useNotificationStore } from '@/stores/notification'
 import { formatDay, formatDayShort, localTime, weekday } from '@/utils/dates'
 import { formatPrice } from '@/utils/format'
 import { validateBooking } from '@/utils/validation'
 
 const store = useBookingStore()
+const notificationStore = useNotificationStore()
 const route = useRoute()
 const router = useRouter()
 
@@ -232,7 +234,14 @@ const submit = async () => {
   invalidName.value = errors.name ?? ''
   if (invalidName.value) return focusName()
 
-  await store.confirm((id) => router.push({ name: 'confirmacao', params: { id } }))
+  await store.confirm((id) => {
+    // Com a rede lenta, a pessoa pode ter ido a outra página: não a tira de lá
+    if (router.currentRoute.value.name !== 'booking') {
+      notificationStore.showSuccess('Horário marcado.')
+      return
+    }
+    return router.push({ name: 'confirmacao', params: { id } })
+  })
 
   if (nameError.value) return focusName()
   if (slotNotice.value) {
@@ -305,7 +314,7 @@ if (store.professional && !store.loadingSlots) store.loadSlots()
   gap: 1rem;
 
   @include mx.down(var.$bp-md) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
   }
 }

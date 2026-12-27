@@ -1,10 +1,11 @@
 # 💈 Mãos de Tesoura
 
-Site de uma barbearia com catálogo de serviços, páginas institucionais e agendamento online em etapas. É só front-end: os dados ficam em stores locais e nada é enviado para um servidor.
+Site de demonstração de uma barbearia fictícia, com catálogo de serviços, páginas institucionais e agendamento online de verdade: o horário é gravado num banco Supabase, que impede duas pessoas de marcarem a mesma hora. Não há atendimento real, e o que o visitante digita é apagado em 7 dias.
 
 [![Vue.js](https://img.shields.io/badge/Vue.js_3-4FC08D?style=flat&logo=vue.js&logoColor=white)](https://vuejs.org/)
 [![Vite](https://img.shields.io/badge/Vite_6-646CFF?style=flat&logo=vite&logoColor=white)](https://vite.dev/)
 [![Sass](https://img.shields.io/badge/Sass-CC6699?style=flat&logo=sass&logoColor=white)](https://sass-lang.com/)
+[![Supabase](https://img.shields.io/badge/Supabase-3FCF8E?style=flat&logo=supabase&logoColor=white)](https://supabase.com/)
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue)](LICENSE.txt)
 ![Status](https://img.shields.io/badge/status-em%20desenvolvimento-yellow)
 
@@ -15,6 +16,8 @@ Site de uma barbearia com catálogo de serviços, páginas institucionais e agen
 - [Funcionalidades](#funcionalidades)
 - [Tecnologias](#tecnologias)
 - [Começando](#começando)
+- [Banco de dados](#banco-de-dados)
+- [Testes](#testes)
 - [Scripts](#scripts)
 - [Estrutura do projeto](#estrutura-do-projeto)
 - [Estilos e tokens de design](#estilos-e-tokens-de-design)
@@ -29,14 +32,16 @@ Site de uma barbearia com catálogo de serviços, páginas institucionais e agen
 
 ## Funcionalidades
 
-| Rota           | Página      | O que oferece                                                                             |
-| -------------- | ----------- | ----------------------------------------------------------------------------------------- |
-| `/`            | Home        | Banner, serviços em destaque, números da casa, equipe, depoimentos e chamada para agendar |
-| `/servicos`    | Serviços    | Catálogo com preço, duração e detalhes de cada serviço                                    |
-| `/about`       | Sobre       | História, valores, equipe e missão                                                        |
-| `/contato`     | Contato     | Formulário validado, informações de contato, localização e perguntas frequentes           |
-| `/booking`     | Agendamento | Etapas: serviço escolhido, profissional, data e horário, dados do cliente e confirmação   |
-| qualquer outra | 404         | Página de rota inexistente                                                                |
+| Rota                       | Página      | O que oferece                                                                              |
+| -------------------------- | ----------- | ------------------------------------------------------------------------------------------ |
+| `/`                        | Home        | Banner, serviços em destaque, números da casa, equipe, depoimentos e chamada para agendar  |
+| `/servicos`                | Serviços    | Catálogo com preço, duração e detalhes de cada serviço                                     |
+| `/about`                   | Sobre       | História, valores, equipe e missão                                                         |
+| `/contato`                 | Contato     | Formulário validado, informações de contato, localização e perguntas frequentes            |
+| `/booking`                 | Agendamento | Quatro etapas: serviço, barbeiro, dia e hora, nome. `?servico=<id>` já abre com um marcado |
+| `/booking/confirmacao/:id` | Confirmação | O horário marcado, lido do banco; continua lá depois de recarregar                         |
+| `/privacidade`             | Privacidade | O que fica guardado, por quanto tempo, quem vê e como pedir para apagar                    |
+| qualquer outra             | 404         | Página de rota inexistente                                                                 |
 
 Também há notificações (toasts) globais, título da aba por página e newsletter no rodapé.
 
@@ -44,17 +49,20 @@ Também há notificações (toasts) globais, título da aba por página e newsle
 
 - [Vue 3](https://vuejs.org/) com `<script setup>` e Composition API
 - [Vue Router 4](https://router.vuejs.org/), em modo history
-- [Pinia 3](https://pinia.vuejs.org/) para o estado: serviços, agendamento, conteúdo e notificações
+- [Pinia 3](https://pinia.vuejs.org/) para o estado: agendamento, depoimentos e notificações
+- [Supabase](https://supabase.com/) (Postgres, login anônimo e API) para a agenda; o cliente só é baixado nas telas que a usam
 - [Vite 6](https://vite.dev/) para o servidor de desenvolvimento e o build
 - [Sass](https://sass-lang.com/), com módulos `@use`/`@forward`
 - [Font Awesome 6](https://fontawesome.com/) e Google Fonts (Archivo Black, Bungee Hairline e Hanken Grotesk), carregados por CDN no `index.html`
+- [Vitest](https://vitest.dev/), [Playwright](https://playwright.dev/) e [pgTAP](https://pgtap.org/) para os testes
 - [Prettier](https://prettier.io/) para formatação e [ESLint](https://eslint.org/) com `eslint-plugin-vue` (veja as [limitações](#limitações-conhecidas))
 
 ## Começando
 
 ### Pré-requisitos
 
-- **Node.js** 18, 20 ou 22 ou mais recente (exigência do Vite 6)
+- **Node.js** 22 ou mais recente (exigência do `@supabase/supabase-js`)
+- **Docker**, só para o banco local e os testes que usam o banco
 - **Yarn 1.22**: a versão está fixada em `packageManager` no `package.json`. Com o Corepack, basta rodar `corepack enable`.
 
 ### Instalação
@@ -68,16 +76,64 @@ yarn dev
 
 Abra **http://localhost:5173/maos-de-tesoura/**. O caminho `/maos-de-tesoura/` é a `base` do Vite, a mesma do GitHub Pages, e também vale no desenvolvimento.
 
-O projeto não usa variáveis de ambiente.
+O `.env` versionado traz o endereço e a chave **pública** do projeto no Supabase: os dois vão para o navegador de qualquer visitante, e quem protege os dados são as regras do banco. Chaves secretas não entram no repositório, e um teste procura por elas.
+
+Assim, `yarn dev` conversa com o banco de produção. Para mexer à vontade, use o [banco local](#banco-de-dados).
+
+## Banco de dados
+
+```bash
+npx supabase@3.8.0 start      # sobe o banco local, com as migrações aplicadas
+npx supabase@3.8.0 db reset   # recria do zero, depois de mudar uma migração
+```
+
+Para o site usar o banco local, crie um `.env.local` (ignorado pelo Git) com o endereço e a chave que o `start` mostra:
+
+```
+VITE_SUPABASE_URL=http://127.0.0.1:54321
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+```
+
+Como funciona:
+
+- **O visitante entra com uma sessão anônima**, sem e-mail nem senha, criada só ao confirmar um horário.
+- **O site não grava direto em tabela nenhuma.** Tudo passa por funções que validam nome, serviço, horário de funcionamento, antecedência e o limite de 2 horários por pessoa.
+- **Horário em dobro é impedido pelo próprio banco**, com uma restrição de exclusão.
+- **Cada visitante lê só o que é seu** (RLS). O que ele criou é apagado 7 dias depois, por uma tarefa de hora em hora.
+- **O catálogo exibido fica em `src/data/catalog.js`.** O banco repete só o mínimo para validar, e um teste compara os dois.
+
+As migrações ficam em `supabase/migrations/` e só acrescentam: nunca edite uma que já foi aplicada.
+
+### Se a agenda sair do ar
+
+O plano gratuito do Supabase pausa projetos com pouco uso. O workflow [`Manter acordado`](.github/workflows/manter-acordado.yml) consulta o banco 4 vezes por dia, o que normalmente basta, e falha se ele não responder, se a limpeza parar ou se sobrarem menos de 10% dos horários.
+
+- **Projeto pausado:** no painel do Supabase, abra o projeto e clique em **Resume project** (possível até 1 ano depois da pausa).
+- **Consulta desligada:** o GitHub desliga tarefas agendadas após 60 dias sem atividade no repositório. Em **Actions → Manter acordado**, clique em **Enable workflow**.
+- **Agenda lotada de propósito:** no _SQL Editor_ do Supabase, rode `delete from public.bookings where not is_example;`.
+
+Enquanto isso, o resto do site continua funcionando, e as telas da agenda mostram um aviso com "Tentar de novo".
+
+## Testes
+
+| Comando                 | O que confere                                                                     | Precisa do banco local |
+| ----------------------- | --------------------------------------------------------------------------------- | ---------------------- |
+| `yarn test`             | Datas, validação, erros, estado do agendamento e catálogo igual ao banco (Vitest) | não                    |
+| `yarn test:db`          | Permissões e regras de cada tabela e função (pgTAP)                               | sim                    |
+| `yarn test:integration` | Pessoas disputando o mesmo horário ao mesmo tempo                                 | sim                    |
+| `yarn test:e2e`         | Navegação a 390 e 1440 px, num servidor que imita o GitHub Pages (Playwright)     | sim                    |
+
+Na primeira vez, rode `yarn playwright install chromium`. Os testes se recusam a rodar contra um banco que não seja local. No GitHub, todos rodam a cada push nas branches de trabalho e em todo PR.
 
 ## Scripts
 
 | Comando        | O que faz                                                                                                                |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `yarn dev`     | Servidor de desenvolvimento com recarga automática                                                                       |
-| `yarn build`   | Gera o build de produção em `dist/`                                                                                      |
+| `yarn build`   | Gera o build em `dist/`, com o `404.html` e uma página por rota para o GitHub Pages                                      |
 | `yarn preview` | Serve o `dist/` localmente para conferir o build                                                                         |
 | `yarn deploy`  | Roda o build e publica o `dist/` na `gh-pages` à mão; o workflow faz isso a cada push na `main` (veja [Deploy](#deploy)) |
+| `yarn test`    | Testes das regras; os outros estão em [Testes](#testes)                                                                  |
 | `yarn format`  | Formata `src/` com o Prettier                                                                                            |
 | `yarn lint`    | Roda o ESLint com `--fix`. Hoje falha (veja as [limitações](#limitações-conhecidas))                                     |
 
@@ -90,17 +146,24 @@ Para conferir a formatação sem alterar arquivos: `npx prettier --check src/`.
 ├── vite.config.js             # base do Pages, alias @ → src e tokens injetados no Sass
 ├── docs/
 │   ├── assinatura/            # capturas da assinatura de autoria
+│   ├── evolucao/              # plano e progresso do agendamento com Supabase
 │   └── ux-audit/              # auditoria de UI/UX, plano de execução e capturas antes/depois
+├── scripts/                   # páginas por rota do Pages, consulta ao banco e busca de chaves secretas
+├── supabase/                  # configuração do banco local, migrações e testes pgTAP
+├── tests/                     # unit e integration (Vitest) e e2e (Playwright)
 └── src/
     ├── main.js                # cria o app e registra Pinia e Router
     ├── App.vue                # layout: link de pular, header, <main>, rodapé, assinatura e toasts
-    ├── router/index.js        # rotas e título da aba por rota
-    ├── views/                 # uma tela por rota (Home, Serviços, Sobre, Contato, Agendamento, 404)
+    ├── router/index.js        # rotas, rolagem e título da aba por rota
+    ├── views/                 # uma tela por rota
     ├── components/
     │   ├── layouts/           # HeaderFloating e FooterComponent
-    │   └── *.vue              # banner, toasts, spinner, mensagem de erro e assinatura
-    ├── stores/                # services, booking, content e notification (Pinia)
-    ├── utils/                 # validation.js (formulários e telefone) e format.js (preço em BRL)
+    │   └── *.vue              # banner, toasts, spinner, mensagem de erro, resumo do horário e assinatura
+    ├── config/links.js        # endereços do autor
+    ├── data/catalog.js        # serviços, equipe e números: a fonte única do site
+    ├── services/bookingApi.js # único arquivo que fala com o Supabase
+    ├── stores/                # booking, content e notification (Pinia)
+    ├── utils/                 # datas no fuso de São Paulo, validação e preço em BRL
     └── assets/
         ├── images/            # banners (Home e Sobre) e foto provisória da equipe
         └── styles/
@@ -141,7 +204,7 @@ Nos componentes, importe os tokens e os mixins com namespace:
 
 Convenções:
 
-- **Cores e medidas vêm dos tokens.** Hex no CSS dos componentes fica só para cores de marcas de terceiros (GitHub, LinkedIn, Instagram e WhatsApp) e para a assinatura de autoria, que tem estilo próprio.
+- **Cores e medidas vêm dos tokens.** Hex no CSS dos componentes fica só para cores de marcas de terceiros (GitHub, LinkedIn e WhatsApp) e para a assinatura de autoria, que tem estilo próprio.
 - **Botões usam `.btn` com um modificador**, e campos usam as classes `.form-*`. O CSS do componente cuida só do que é próprio da tela, como padding e largura.
 - **Contraste mínimo:** 4,5:1 para texto, 3:1 para texto grande e para bordas de campos.
 - **Transições** listam as propriedades animadas. Não use `transition: all`.
@@ -178,7 +241,7 @@ Em seguida, o GitHub Pages leva cerca de 1 minuto para publicar.
 ## Fluxo de trabalho
 
 1. Crie uma branch a partir da `develop` (`feat/...`, `fix/...`, `docs/...`).
-2. Antes de abrir o PR, rode `yarn build` e `yarn format`.
+2. Antes de abrir o PR, rode `yarn format`, `yarn build` e os [testes](#testes).
 3. Abra o PR para a `develop`.
 4. Para lançar uma versão, abra um PR da `develop` para a `main`. O merge dispara o [deploy](#deploy).
 
@@ -186,24 +249,19 @@ As mensagens de commit seguem o padrão `tipo: descrição` (`feat`, `fix`, `sty
 
 ## Limitações conhecidas
 
-- **Sem backend.** Os serviços vêm de dados locais, com 1s de atraso simulado. Contato, newsletter e agendamento não enviam nada.
-- **O agendamento não chega à confirmação.** A etapa 4 não tem botão de envio, e a etapa 5 lê uma propriedade que a store não tem (bugs B1 e B2).
-- **Recarregar uma rota interna no GitHub Pages dá 404** (B16). O Pages não tem fallback para SPA. Abra o site pela raiz e navegue pelos links.
+- **É uma demonstração.** Contato e newsletter não enviam nada, e o agendamento não gera atendimento.
 - **`yarn lint` falha** com `Cannot find module 'vue-eslint-parser'`. Desde a versão 10, o `eslint-plugin-vue` pede essa dependência à parte, e ela ainda não está no `package.json`.
 
-A lista completa, com 19 bugs funcionais e as atualizações de dependências, está nas seções 14 e 15 da [auditoria](docs/ux-audit/AUDIT.md).
+As atualizações de dependências sugeridas estão na seção 15 da [auditoria](docs/ux-audit/AUDIT.md). Os 19 defeitos da seção 14 estão sendo corrigidos no [plano da evolução](docs/evolucao/PLAN.md).
 
 ## Próximos passos
 
-- [ ] Corrigir o fluxo de agendamento (bugs B1 a B6 da auditoria)
-- [ ] Fallback de SPA no GitHub Pages (`404.html`) ou troca para `createWebHashHistory`
-- [ ] Integração com backend (API)
-- [ ] Autenticação de usuários e perfil do cliente com histórico
-- [ ] Área administrativa para os profissionais
-- [ ] Avaliações e pagamento online
+O que vem a seguir, e em que ponto está, fica em [`docs/evolucao/PROGRESSO.md`](docs/evolucao/PROGRESSO.md).
 
 ## Documentação
 
+- [`docs/evolucao/PLAN.md`](docs/evolucao/PLAN.md): plano do agendamento com Supabase, com as decisões de cada fase
+- [`docs/evolucao/PROGRESSO.md`](docs/evolucao/PROGRESSO.md): o que já foi feito e as provas
 - [`docs/ux-audit/AUDIT.md`](docs/ux-audit/AUDIT.md): auditoria de UI/UX, com 93 achados, 19 bugs e o fechamento da execução
 - [`docs/ux-audit/PLAN.md`](docs/ux-audit/PLAN.md): plano de correções, decisões e resultado de cada item
 - `docs/ux-audit/screenshots/`: capturas antes e depois a 1440, 768 e 390px, com `metrics.json`

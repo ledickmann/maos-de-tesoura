@@ -659,7 +659,7 @@ const featuredServices = services.slice(0, 3)
   box-shadow: var.$shadow-md;
   border: 1px solid var.$border-color;
   flex: 1;
-  min-width: 320px;
+  min-width: min(320px, 100%);
   max-width: 400px;
   display: flex;
   flex-direction: column;

@@ -8,7 +8,7 @@ insert into usuarios (caso, anonimo, idade) values
   ('recente sem agendamento', true, '6 days 23 hours'),
   ('antigo com agendamento vencido', true, '7 days 1 minute'),
   ('antigo com agendamento recente', true, '30 days'),
-  ('não anônimo antigo', false, '30 days');
+  ('antigo que pôs e-mail na própria sessão', false, '30 days');
 
 insert into auth.users (id, is_anonymous, created_at)
 select id, anonimo, timestamptz '2025-06-02 15:00Z' - idade from usuarios;
@@ -37,15 +37,14 @@ select set_eq(
 );
 select set_eq(
   $$ select u.caso from usuarios u join auth.users a using (id) $$,
-  array['recente sem agendamento', 'antigo com agendamento recente', 'não anônimo antigo'],
-  'usuários: some só o anônimo antigo sem agendamento'
+  array['recente sem agendamento', 'antigo com agendamento recente'],
+  'usuários: some todo antigo sem agendamento, mesmo o que deixou de ser anônimo'
 );
 
 select lives_ok($$ select private.cleanup('2025-06-02 17:00Z') $$, 'a limpeza roda de novo');
-select set_eq(
+select is_empty(
   $$ select u.caso from usuarios u join auth.users a using (id) $$,
-  array['não anônimo antigo'],
-  '2 horas depois, todos os anônimos venceram: some também quem só esperava o último agendamento'
+  '2 horas depois, todos venceram: some também quem só esperava o último agendamento'
 );
 
 select results_eq(
