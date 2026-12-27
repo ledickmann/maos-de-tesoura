@@ -143,6 +143,30 @@ Capturas: [390 px](capturas/fase-6-lembrete-390.png), [1440 px](capturas/fase-6-
 
 **Limite que fica:** quem salva no calendário e depois remarca ou cancela continua com o evento antigo lá. Pelo `.ics`, alguns calendários atualizam o mesmo evento; pelo Google, é criado outro.
 
+## Fase 7: convite ao dono
+
+Branch `feat/evolucao-7-convite`. Sem mudança no banco.
+
+| Pronto quando | Estado | Prova |
+|---|---|---|
+| O convite aparece depois da agenda, a 390 e 1440 px, sem cobrir nada | passou | `yarn test:e2e` (`convite.spec.js`); na conferência, também a 320, 768, 1024 e 844x390. Capturas: [390 px](capturas/fase-7-convite-390.png) (com o banco real), [1440 px](capturas/fase-7-convite-1440.png) |
+| Com `SYNAPSE_LIVE` em `false`, não há link do Synapse na tela. Com `true`, os dois lugares apontam para ele | passou | `yarn test` (`links.test.js`) e `yarn test:e2e`; com `true`, numa cópia do projeto com só essa linha trocada, `convite.spec.js` e `paginas.spec.js` a 390 px, e a conferência no navegador em 11 endereços |
+
+**Synapse:** em 27/12/2026, `curl` em `https://dlk-systems.pages.dev/` devolveu 404. Por isso `SYNAPSE_LIVE` fica em `false`. Para ligar, basta trocar essa linha em `src/config/links.js`: os testes acompanham.
+
+**No fim da fase, tudo de novo:** `yarn test` 158 de 158; `yarn test:db` 620 asserções, `PASS`; `yarn test:integration` 42 de 42; `yarn test:e2e` 293 passaram, 8 não se aplicam e 1 falhou. A falha era do teste novo "sem internet", que não esperava o site terminar de verificar a rede. Corrigido o teste, ele passou 8 vezes seguidas em cada largura, e o grupo dele (`paginas`, `exemplos`, `contato` a 1440 px) passou inteiro.
+
+**Conferência:** dois agentes, uma rodada: um no convite (15 itens), outro na jornada inteira das sete fases (18 itens). Quatro achados, confirmados e corrigidos; as correções foram reconferidas pela sessão principal, e não por outro agente:
+
+- Quando o arquivo da próxima tela não carregava, o botão ficava mudo. Agora, se o site foi publicado de novo com a aba aberta, o endereço abre por inteiro; sem internet, aparece um aviso e nada do que a pessoa escolheu se perde. Vale também para a confirmação logo depois de gravar.
+- O aviso do limite prometia "Cancelar em Meus horários" mesmo com menos de 2 horas, quando já não dá para cancelar. Agora diz "Ver meus horários".
+- Voltando pelo teclado, o foco parava atrás do cabeçalho no convite.
+- O README dizia que a sessão anônima só nasce ao confirmar; ela também nasce ao abrir a agenda.
+
+**No projeto real:** jornada completa a 390 px (agendar, balão, Google, `.ics`, agenda com "Você marcou este", convite, cancelar), sem erro. O usuário criado foi apagado por id: sobraram 0 agendamentos de visitante e 81 exemplos. As duas tarefas agendadas só têm execuções `succeeded`.
+
+**Teste intermitente:** a execução `52099531969`, na branch da fase 6, falhou em "tocar no logo ou em Home leva ao topo", porque o teste rolava a página antes de ela montar. O teste foi corrigido nesta fase; nas branches 1 a 6 ele ainda pode falhar de vez em quando, e basta rodar de novo.
+
 ## Assinatura do rodapé
 
 Pedido do Lucas em 27/12/2026: trocada pela Traço escura com a logo DLK, do pacote dele. Conferida lado a lado com a faixa oficial de 375 px e medida a 320, 375 e 1440 px: 40 px de altura, quadrado de 29 px em y = 5, sem estouro. Capturas em [`docs/assinatura/`](../assinatura/).
@@ -156,5 +180,7 @@ Pedido do Lucas em 27/12/2026: trocada pela Traço escura com a logo DLK, do pac
 - [ ] Fase 4: se o resumo (clientes, faltas e previsto) é o que um dono olharia primeiro.
 - [ ] Fase 5: fechar e reabrir o navegador do próprio celular e achar o horário em "Meus horários".
 - [ ] Fase 6: salvar de verdade no iPhone (Safari e Chrome) e no Android, pelos dois botões, e abrindo o site por dentro do WhatsApp ou do Instagram.
+- [ ] Fase 7: o texto do convite. Quando o Synapse estiver no ar, trocar `SYNAPSE_LIVE` para `true` em `src/config/links.js`.
 - [ ] Depois de publicar: recarregar uma página interna no endereço real e ver se os ícones aparecem.
+- [ ] Depois de publicar com o Synapse no ar: o caminho completo, do site ao Synapse.
 - [ ] Depois de publicar: em **Actions → Manter acordado**, desligar e religar a tarefa, para os avisos de falha chegarem no seu e-mail.

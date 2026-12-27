@@ -165,7 +165,7 @@ Para conferir a formatação sem alterar arquivos: `npx prettier --check src/`.
     ├── components/
     │   ├── layouts/           # HeaderFloating e FooterComponent
     │   └── *.vue              # banner, toasts, spinner, mensagem de erro, resumo do horário e assinatura
-    ├── config/links.js        # endereços do autor
+    ├── config/links.js        # endereços do autor e SYNAPSE_LIVE, que liga o convite para o Synapse
     ├── data/catalog.js        # serviços, equipe e números: a fonte única do site
     ├── services/bookingApi.js # único arquivo que fala com o Supabase
     ├── stores/                # booking, content e notification (Pinia)
