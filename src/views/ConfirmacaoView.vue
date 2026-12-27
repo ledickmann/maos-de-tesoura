@@ -39,11 +39,13 @@ import CalendarButtons from '@/components/CalendarButtons.vue'
 import ErrorMessage from '@/components/ErrorMessage.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import ReminderExample from '@/components/ReminderExample.vue'
+import { useNow } from '@/composables/useNow'
 import { getProfessional, getService } from '@/data/catalog'
 import { getBooking } from '@/services/bookingApi'
 import { bookableDays, localDay } from '@/utils/dates'
 
 const route = useRoute()
+const now = useNow()
 
 const booking = shallowRef(null)
 const error = shallowRef(null)
@@ -58,7 +60,7 @@ const subtitle = computed(() =>
   booking.value ? 'Demonstração: não há atendimento de verdade' : '',
 )
 
-const isUpcoming = computed(() => Date.parse(booking.value.startsAt) > Date.now())
+const isUpcoming = computed(() => Date.parse(booking.value.startsAt) > now.value)
 
 // A agenda vai de hoje em diante: um horário que já passou não está mais nela
 const agendaLink = computed(() => {

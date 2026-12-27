@@ -15,6 +15,7 @@
 <script setup>
 import { computed } from 'vue'
 import ExampleTag from '@/components/ExampleTag.vue'
+import { useNow } from '@/composables/useNow'
 import { getProfessional } from '@/data/catalog'
 import { localDay, localTime, weekdayName } from '@/utils/dates'
 
@@ -22,8 +23,9 @@ const props = defineProps({
   booking: { type: Object, required: true },
 })
 
+const now = useNow()
 const day = computed(() => localDay(props.booking.startsAt))
-const when = computed(() => (day.value === localDay(new Date()) ? 'hoje' : 'amanhã'))
+const when = computed(() => (day.value === localDay(now.value) ? 'hoje' : 'amanhã'))
 const barber = computed(() => getProfessional(props.booking.professionalId).name.split(' ')[0])
 </script>
 

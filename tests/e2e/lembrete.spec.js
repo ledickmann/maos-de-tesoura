@@ -183,6 +183,21 @@ test('o balão diz "amanhã", no dia diz "hoje" e, depois da hora, some', async 
   await expect(calendar(page)).toHaveCount(0)
 })
 
+test('com a tela deixada aberta, o balão acompanha o relógio', async ({ page }) => {
+  await bookOne(page, { name: 'Ana' })
+  const [{ startsAt }] = saved()
+  await expect(reminder(page)).toContainText('Seu horário é amanhã, ')
+  const comeBackAt = async (hoursBefore) => {
+    await page.clock.setFixedTime(new Date(Date.parse(startsAt) - hoursBefore * 3_600_000))
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  }
+  await comeBackAt(1)
+  await expect(reminder(page)).toContainText('Seu horário é hoje, ')
+  await comeBackAt(0)
+  await expect(reminder(page)).toHaveCount(0)
+  await expect(success(page)).toBeVisible()
+})
+
 test('mostrar o lembrete e baixar o arquivo não fazem nenhum pedido', async ({
   page,
   isMobile,

@@ -39,7 +39,7 @@ Site de demonstração de uma barbearia fictícia, com catálogo de serviços, p
 | `/about`                   | Sobre         | História, valores, equipe e missão                                                                 |
 | `/contato`                 | Contato       | Formulário validado, informações de contato, localização e perguntas frequentes                    |
 | `/booking`                 | Agendamento   | Quatro etapas: serviço, barbeiro, dia e hora, nome. `?servico=<id>` já abre com um marcado         |
-| `/booking/confirmacao/:id` | Confirmação   | O horário marcado, lido do banco; continua lá depois de recarregar                                 |
+| `/booking/confirmacao/:id` | Confirmação   | O horário marcado, lido do banco, com Google Agenda, arquivo `.ics` e o exemplo do lembrete        |
 | `/meus-horarios`           | Meus horários | Os horários deste aparelho, com remarcar e cancelar até 2 horas antes                              |
 | `/agenda`                  | Agenda        | O dia de cada barbeiro: atendido, faltou, bloquear e o previsto. `?barbeiro=<id>&dia=<aaaa-mm-dd>` |
 | `/privacidade`             | Privacidade   | O que fica guardado, por quanto tempo, quem vê e como pedir para apagar                            |
