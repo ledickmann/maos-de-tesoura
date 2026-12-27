@@ -7,6 +7,8 @@ import {
   fillDay,
   formatDay,
   formatDayShort,
+  formatMoment,
+  groupByDay,
   localDay,
   localTime,
   weekday,
@@ -183,5 +185,20 @@ describe('fuso do aparelho', () => {
       '2027-01-05',
       ['09:00', '09:30'],
     ])
+  })
+})
+
+describe('horários na tela', () => {
+  it('o dia e a hora por extenso, com "às" preso à hora', () => {
+    expect(formatMoment('2027-01-04T12:00:00+00:00')).toBe('Segunda, 4 de janeiro, às\u00a009:00')
+  })
+
+  it('separa os inícios livres nos 7 dias, pelo dia de São Paulo', () => {
+    vi.setSystemTime('2027-01-04T12:00:00Z')
+    const monday = '2027-01-05T00:30:00+00:00' // 21h30 de segunda
+    const tuesday = '2027-01-05T12:00:00+00:00'
+    const days = groupByDay([monday, tuesday])
+    expect(days.map(({ value }) => value)).toEqual(bookableDays())
+    expect(days.map(({ slots }) => slots)).toEqual([[monday], [tuesday], [], [], [], [], []])
   })
 })

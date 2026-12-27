@@ -11,16 +11,16 @@
         :starts-at="booking.startsAt"
         :name="booking.name"
       />
-      <router-link v-if="agendaLink" :to="agendaLink" class="btn btn--primary btn--lg agenda-link">
-        Ver como o barbeiro recebe
-      </router-link>
+      <div class="next-steps">
+        <router-link v-if="agendaLink" :to="agendaLink" class="btn btn--primary btn--lg">
+          Ver como o barbeiro recebe
+        </router-link>
+        <router-link to="/meus-horarios" class="btn btn--neutral">Meus horários</router-link>
+      </div>
     </template>
 
     <div v-else class="not-found">
-      <p>
-        Ele pode ter sido apagado, porque os horários somem depois de 7 dias, ou ter sido marcado em
-        outro aparelho.
-      </p>
+      <p>Ele pode ter sido cancelado, apagado depois de 7 dias ou marcado em outro aparelho.</p>
       <router-link to="/booking" class="btn btn--primary btn--lg">Agendar de novo</router-link>
     </div>
   </BookingLayout>
@@ -90,9 +90,13 @@ watch(() => route.params.id, load, { immediate: true })
 <style scoped lang="scss">
 @use '@/assets/styles/scss/_variables.scss' as var;
 
-.agenda-link {
-  width: 100%;
-  padding-inline: 1rem;
+.next-steps {
+  display: grid;
+  gap: 0.75rem;
+
+  .btn {
+    padding-inline: 1rem;
+  }
 }
 
 .not-found {

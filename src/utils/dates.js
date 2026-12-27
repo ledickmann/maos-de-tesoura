@@ -55,6 +55,13 @@ export const bookableDays = () => {
   return Array.from({ length: 7 }, (_, index) => addDays(today, index))
 }
 
+// Os inícios livres separados nos 7 dias, inclusive os dias sem nenhum
+export const groupByDay = (slots) =>
+  bookableDays().map((value) => ({
+    value,
+    slots: slots.filter((slot) => localDay(slot) === value),
+  }))
+
 // 0 é domingo
 export const weekday = (day) => dayToDate(day).getUTCDay()
 
@@ -94,3 +101,7 @@ export const formatDayShort = (day) => {
   const name = capitalize(shortFormatter.format(date).replace('.', ''))
   return `${name} ${date.getUTCDate()}/${date.getUTCMonth() + 1}`
 }
+
+// 'Segunda, 4 de janeiro, às 09:00', sem quebrar a linha entre "às" e a hora
+export const formatMoment = (instant) =>
+  `${formatDay(localDay(instant))}, às\u00a0${localTime(instant)}`

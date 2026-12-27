@@ -32,17 +32,18 @@ Site de demonstração de uma barbearia fictícia, com catálogo de serviços, p
 
 ## Funcionalidades
 
-| Rota                       | Página      | O que oferece                                                                                      |
-| -------------------------- | ----------- | -------------------------------------------------------------------------------------------------- |
-| `/`                        | Home        | Banner, serviços em destaque, números da casa, equipe, depoimentos e chamada para agendar          |
-| `/servicos`                | Serviços    | Catálogo com preço, duração e detalhes de cada serviço                                             |
-| `/about`                   | Sobre       | História, valores, equipe e missão                                                                 |
-| `/contato`                 | Contato     | Formulário validado, informações de contato, localização e perguntas frequentes                    |
-| `/booking`                 | Agendamento | Quatro etapas: serviço, barbeiro, dia e hora, nome. `?servico=<id>` já abre com um marcado         |
-| `/booking/confirmacao/:id` | Confirmação | O horário marcado, lido do banco; continua lá depois de recarregar                                 |
-| `/agenda`                  | Agenda      | O dia de cada barbeiro: atendido, faltou, bloquear e o previsto. `?barbeiro=<id>&dia=<aaaa-mm-dd>` |
-| `/privacidade`             | Privacidade | O que fica guardado, por quanto tempo, quem vê e como pedir para apagar                            |
-| qualquer outra             | 404         | Página de rota inexistente                                                                         |
+| Rota                       | Página        | O que oferece                                                                                      |
+| -------------------------- | ------------- | -------------------------------------------------------------------------------------------------- |
+| `/`                        | Home          | Banner, serviços em destaque, números da casa, equipe, depoimentos e chamada para agendar          |
+| `/servicos`                | Serviços      | Catálogo com preço, duração e detalhes de cada serviço                                             |
+| `/about`                   | Sobre         | História, valores, equipe e missão                                                                 |
+| `/contato`                 | Contato       | Formulário validado, informações de contato, localização e perguntas frequentes                    |
+| `/booking`                 | Agendamento   | Quatro etapas: serviço, barbeiro, dia e hora, nome. `?servico=<id>` já abre com um marcado         |
+| `/booking/confirmacao/:id` | Confirmação   | O horário marcado, lido do banco; continua lá depois de recarregar                                 |
+| `/meus-horarios`           | Meus horários | Os horários deste aparelho, com remarcar e cancelar até 2 horas antes                              |
+| `/agenda`                  | Agenda        | O dia de cada barbeiro: atendido, faltou, bloquear e o previsto. `?barbeiro=<id>&dia=<aaaa-mm-dd>` |
+| `/privacidade`             | Privacidade   | O que fica guardado, por quanto tempo, quem vê e como pedir para apagar                            |
+| qualquer outra             | 404           | Página de rota inexistente                                                                         |
 
 Depoimentos e números trazem a etiqueta "Exemplo". Contato, newsletter, WhatsApp, telefone e e-mail funcionam só na tela e dizem que nada foi enviado. Também há notificações (toasts) globais e título da aba por página.
 
@@ -99,6 +100,7 @@ Como funciona:
 
 - **O visitante entra com uma sessão anônima**, sem e-mail nem senha, criada só ao confirmar um horário.
 - **O site não grava direto em tabela nenhuma.** Tudo passa por funções que validam nome, serviço, horário de funcionamento, antecedência e o limite de 2 horários por pessoa.
+- **Cancelar e remarcar só com 2 horas ou mais.** Quem confere é o banco, e não só a tela.
 - **Horário em dobro é impedido pelo próprio banco**, com uma restrição de exclusão.
 - **Cada visitante lê só o que é seu** (RLS). O que ele criou é apagado 7 dias depois, por uma tarefa de hora em hora.
 - **Na agenda do barbeiro, o horário de outro visitante sai só como "Reservado"**, sem nome, serviço nem id.

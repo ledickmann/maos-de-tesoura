@@ -106,6 +106,25 @@ Branch `feat/evolucao-4-controle`. Migração no projeto real: `20261227101552_c
 - com a tela aberta de um dia para o outro, o aviso pedia para conferir uma lista que não se atualizava;
 - voltando pelo teclado, os botões dos barbeiros paravam atrás do cabeçalho.
 
+## Fase 5: meus horários
+
+Branch `feat/evolucao-5-meus-horarios`. Migração no projeto real: `20261227110809_meus_horarios`.
+
+| Pronto quando | Estado | Prova |
+|---|---|---|
+| Remarcar muda a agenda do barbeiro e libera o horário antigo | passou | `yarn test:db` e `yarn test:e2e` (`meus-horarios.spec.js`); refeito no projeto real: 28/12 às 16:00 virou "Livre" e 29/12 às 10:00, "VOCÊ MARCOU ESTE". [390 px](capturas/fase-5-meus-horarios-390.png), [1440 px](capturas/fase-5-remarcar-1440.png) (esta, do banco local) |
+| Com 1h59, cancelar e remarcar falham também na chamada direta | passou | `yarn test:db`, no limite exato de 2 horas; por fora, pela API, `TOO_LATE` |
+| Um visitante não cancela nem remarca o horário de outro | passou | `yarn test:db`; por fora, a resposta é a mesma de um horário que não existe, inclusive no tempo |
+| O menu cabe em uma linha a 969, 1024 e 1440 px | passou | `yarn test:e2e`, com a fonte real; menor folga: 29 px, a 969 |
+
+**No fim da fase, tudo de novo:** `yarn test` 137 de 137; `yarn test:db` 620 asserções, `PASS`; `yarn test:integration` 42 de 42; `yarn test:e2e` 244 passaram e 8 não se aplicam. Depois das correções da conferência, `yarn test` e `meus-horarios.spec.js` de novo: 137 e 44, todos passaram.
+
+**Projeto real:** funções, tabelas, restrições, permissões, tarefas e exemplos iguais aos do banco local (somas MD5). A primeira chamada da migração passou de 60 segundos sem resposta; conferido que nada tinha entrado, foi repetida. Agendar, remarcar, ver na agenda e cancelar feitos no site com o banco real, e apagados depois. Avisos de segurança: só os esperados, agora também para as três funções novas.
+
+**Conferência:** dois agentes, uma rodada. O do banco não achou nada: cerca de 14 mil chamadas simultâneas, sem erro 5xx nem *deadlock*. O do site achou dois pontos, confirmados e corrigidos, cada um com teste:
+- num celular com pouca altura, o aviso de falha ao remarcar ficava fora da tela;
+- quem saía e voltava no meio de uma gravação via o horário antigo.
+
 ## Assinatura do rodapé
 
 Pedido do Lucas em 27/12/2026: trocada pela Traço escura com a logo DLK, do pacote dele. Conferida lado a lado com a faixa oficial de 375 px e medida a 320, 375 e 1440 px: 40 px de altura, quadrado de 29 px em y = 5, sem estouro. Capturas em [`docs/assinatura/`](../assinatura/).
@@ -117,5 +136,6 @@ Pedido do Lucas em 27/12/2026: trocada pela Traço escura com a logo DLK, do pac
 - [ ] Fase 2: o tom dos textos de aviso no Contato, na newsletter e nos botões.
 - [ ] Fase 3: se a passagem de cliente para barbeiro causa o efeito desejado.
 - [ ] Fase 4: se o resumo (clientes, faltas e previsto) é o que um dono olharia primeiro.
+- [ ] Fase 5: fechar e reabrir o navegador do próprio celular e achar o horário em "Meus horários".
 - [ ] Depois de publicar: recarregar uma página interna no endereço real e ver se os ícones aparecem.
 - [ ] Depois de publicar: em **Actions → Manter acordado**, desligar e religar a tarefa, para os avisos de falha chegarem no seu e-mail.

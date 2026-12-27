@@ -106,6 +106,7 @@ const menuItems = [
   { label: 'Serviços', to: '/servicos' },
   { label: 'Sobre', to: '/about' },
   { label: 'Contato', to: '/contato' },
+  { label: 'Meus horários', to: '/meus-horarios' },
 ]
 </script>
 
@@ -184,8 +185,14 @@ const menuItems = [
   font-family: var.$font-family-secondary;
   font-weight: bold;
 
+  // Os cinco itens cabem em uma linha desde 969px
+  @include mx.down(var.$bp-xl) {
+    gap: 0.5rem;
+  }
+
   .nav-link {
     text-decoration: none;
+    white-space: nowrap;
     color: var.$text-secondary;
     font-size: 1.1rem;
     padding: 0.5rem 1rem;
@@ -196,6 +203,11 @@ const menuItems = [
       transform var.$duration-base var.$ease;
     text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.5);
     position: relative;
+
+    @include mx.down(var.$bp-xl) {
+      padding-inline: 0.5rem;
+      font-size: 1rem;
+    }
 
     &:hover {
       color: var.$text-accent;
@@ -215,6 +227,7 @@ const menuItems = [
 
   .btn-accent {
     padding: 0.75rem 1.5rem;
+    white-space: nowrap;
     box-shadow: var.$shadow-accent;
 
     &:hover {

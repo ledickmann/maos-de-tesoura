@@ -375,6 +375,197 @@ describe('controle do dia', () => {
   })
 })
 
+describe('meus horários', () => {
+  const other = '2027-01-05T13:00:00+00:00'
+  const OFFLINE = expect.stringContaining('A agenda está fora do ar agora.')
+  const GONE = 'Esse horário não está mais neste aparelho.'
+  const lost = () => Promise.reject(new TypeError('Failed to fetch'))
+  const done = () => new Response(null, { status: 204 })
+  const expired = () => json({ code: 'PGRST303', message: 'JWT expired' }, 401)
+
+  const signIn = async () => {
+    answers.book = () => json(row)
+    await api.book(request)
+    calls.length = 0
+  }
+  // Uma resposta para cada chamada, na ordem
+  const reply = (name, ...replies) => {
+    answers[name] = (url, init) => replies.shift()(url, init)
+  }
+  const actions = [
+    ['cancel_booking', () => api.cancelBooking(request.id)],
+    ['get_reschedule_slots', () => api.getRescheduleSlots(request.id)],
+    ['reschedule', () => api.rescheduleBooking(request.id, other)],
+  ]
+
+  it('lista em ordem de data', async () => {
+    await signIn()
+    let url
+    answers.bookings = (address) => {
+      url = new URL(address)
+      return json([{ ...row, created_at: '2027-01-01T12:00:00+00:00' }])
+    }
+    expect(await api.getMyBookings()).toEqual([
+      { ...booking, createdAt: '2027-01-01T12:00:00+00:00' },
+    ])
+    expect(url.searchParams.get('order')).toBe('starts_at.asc')
+    expect(calls).toEqual(['bookings'])
+  })
+
+  it('sem sessão, a lista é vazia e nada é chamado', async () => {
+    expect(await api.getMyBookings()).toEqual([])
+    expect(calls).toEqual([])
+  })
+
+  it.each(actions)('%s sem sessão: o horário não existe mais aqui', async (_, action) => {
+    await expect(action()).rejects.toMatchObject({ code: 'NO_SESSION', message: GONE })
+    expect(calls).toEqual([])
+  })
+
+  it('sessão vencida que o servidor não renova: lista vazia, sem usuário novo', async () => {
+    await signIn()
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * 60 * 60 * 1000 })
+    answers.token = () => json({ code: 'refresh_token_not_found', message: 'vencida' }, 400)
+    expect(await api.getMyBookings()).toEqual([])
+    expect(calls).toEqual(['token'])
+  })
+
+  it('sessão vencida e servidor cheio: não diz que está vazia', async () => {
+    await signIn()
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * 60 * 60 * 1000 })
+    answers.token = () => json({ message: 'limite' }, 429)
+    expect(await codeOf(api.getMyBookings())).toBe('RATE_LIMIT')
+  })
+
+  it('sessão recusada com 401: lista vazia, sem usuário novo', async () => {
+    await signIn()
+    answers.bookings = expired
+    expect(await api.getMyBookings()).toEqual([])
+    expect(calls).toEqual(['bookings'])
+  })
+
+  it.each(actions)('%s com 401 não cria usuário nem diz que deu certo', async (name, action) => {
+    await signIn()
+    answers[name] = expired
+    await expect(action()).rejects.toMatchObject({ code: 'NO_SESSION', message: GONE })
+    expect(calls).toEqual([name])
+  })
+
+  it.each(actions)('%s: faltando menos de 2 horas', async (name, action) => {
+    await signIn()
+    answers[name] = () => dbError('TOO_LATE')
+    answers.bookings = () => json([row])
+    await expect(action()).rejects.toMatchObject({
+      code: 'TOO_LATE',
+      message: 'Faltam menos de 2 horas. Numa barbearia real, você ligaria para avisar.',
+    })
+  })
+
+  it('servidor fora: a lista avisa', async () => {
+    await signIn()
+    answers.bookings = lost
+    await expect(api.getMyBookings()).rejects.toMatchObject({ code: 'OFFLINE', message: OFFLINE })
+  })
+
+  it('cancela', async () => {
+    await signIn()
+    let body
+    answers.cancel_booking = (_url, init) => {
+      body = JSON.parse(init.body)
+      return done()
+    }
+    await api.cancelBooking(request.id)
+    expect(body).toEqual({ p_id: request.id })
+    expect(calls).toEqual(['cancel_booking'])
+  })
+
+  it('cancelar o que já não existe é sucesso', async () => {
+    await signIn()
+    answers.cancel_booking = () => dbError('NOT_FOUND')
+    await api.cancelBooking(request.id)
+    expect(calls).toEqual(['cancel_booking'])
+  })
+
+  it('cancelar com a resposta perdida: repete, e NOT_FOUND é sucesso', async () => {
+    await signIn()
+    reply('cancel_booking', lost, () => dbError('NOT_FOUND'))
+    await api.cancelBooking(request.id)
+    expect(calls).toEqual(['cancel_booking', 'cancel_booking'])
+  })
+
+  it('cancelar sem resposta nenhuma: 8 segundos em cada vez, e não afirma nada', async () => {
+    await signIn()
+    answers.cancel_booking = hang
+    vi.useFakeTimers()
+    const code = codeOf(api.cancelBooking(request.id))
+    await vi.waitUntil(() => calls.length === 1)
+    await vi.advanceTimersByTimeAsync(8000)
+    await vi.waitUntil(() => calls.length === 2)
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(await code).toBe('OFFLINE')
+  })
+
+  it('horários para remarcar', async () => {
+    await signIn()
+    answers.get_reschedule_slots = () => json([request.startsAt, other])
+    expect(await api.getRescheduleSlots(request.id)).toEqual([request.startsAt, other])
+    expect(calls).toEqual(['get_reschedule_slots'])
+  })
+
+  it.each(actions.slice(1))('%s: horário que sumiu fala com o cliente', async (name, action) => {
+    await signIn()
+    answers[name] = () => dbError('NOT_FOUND')
+    await expect(action()).rejects.toMatchObject({ code: 'NOT_FOUND', message: GONE })
+    expect(calls).toEqual([name])
+  })
+
+  it('remarca', async () => {
+    await signIn()
+    let body
+    answers.reschedule = (_url, init) => {
+      body = JSON.parse(init.body)
+      return json({ ...row, starts_at: other })
+    }
+    expect(await api.rescheduleBooking(request.id, other)).toEqual({ ...booking, startsAt: other })
+    expect(body).toEqual({ p_id: request.id, p_starts_at: other })
+    expect(calls).toEqual(['reschedule'])
+  })
+
+  it.each([
+    ['SLOT_TAKEN', 'Alguém acabou de marcar esse horário. Escolha outro.'],
+    ['INVALID_SLOT', 'Esse horário não está mais disponível. Escolha outro.'],
+  ])('remarcar: %s tem o texto de quem agenda', async (code, message) => {
+    await signIn()
+    answers.reschedule = () => dbError(code)
+    await expect(api.rescheduleBooking(request.id, other)).rejects.toMatchObject({ code, message })
+    expect(calls).toEqual(['reschedule'])
+  })
+
+  // TOO_LATE: a tentativa anterior mudou para daqui a menos de 2 horas
+  it.each([
+    ['resposta perdida', lost],
+    ['TOO_LATE ao repetir', () => dbError('TOO_LATE')],
+  ])('remarcar, %s: acha o que foi gravado', async (_, answer) => {
+    await signIn()
+    answers.reschedule = answer
+    // O mesmo instante, escrito de outro jeito
+    const saved = '2027-01-05T10:00:00-03:00'
+    answers.bookings = () => json([{ ...row, starts_at: saved }])
+    expect((await api.rescheduleBooking(request.id, other)).startsAt).toBe(saved)
+    expect(calls).toEqual(['reschedule', 'bookings'])
+  })
+
+  it.each([
+    ['nada gravado', () => json([row])],
+    ['sem resposta também na conferência', lost],
+  ])('remarcar, resposta perdida e %s: devolve o erro', async (_, answer) => {
+    await signIn()
+    answers.reschedule = lost
+    answers.bookings = answer
+    expect(await codeOf(api.rescheduleBooking(request.id, other))).toBe('OFFLINE')
+  })
+})
+
 describe('ler um agendamento', () => {
   it('sem sessão devolve null sem chamar nada', async () => {
     expect(await api.getBooking(request.id)).toBeNull()

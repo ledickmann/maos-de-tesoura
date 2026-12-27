@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { professionals } from '@/data/catalog'
 import { book, BookingError, getFreeSlots } from '@/services/bookingApi'
-import { bookableDays, localDay } from '@/utils/dates'
+import { groupByDay } from '@/utils/dates'
 
 export const useBookingStore = defineStore('booking', () => {
   // Escolhas
@@ -26,12 +26,7 @@ export const useBookingStore = defineStore('booking', () => {
     professionals.filter(({ serviceIds }) => serviceIds.includes(service.value?.id)),
   )
 
-  const days = computed(() =>
-    bookableDays().map((value) => ({
-      value,
-      slots: slots.value.filter((slot) => localDay(slot) === value),
-    })),
-  )
+  const days = computed(() => groupByDay(slots.value))
 
   const daySlots = computed(() => days.value.find(({ value }) => value === day.value)?.slots ?? [])
 
