@@ -49,7 +49,7 @@ Branch `feat/evolucao-1-basico`. Migração no projeto real: `20261227081943_age
 
 ## Fase 2: conteúdo honesto
 
-Branch `feat/evolucao-2-conteudo`. Sem mudança no banco. **Em conferência.**
+Branch `feat/evolucao-2-conteudo`. Sem mudança no banco.
 
 | Pronto quando | Estado | Prova |
 |---|---|---|
@@ -57,7 +57,11 @@ Branch `feat/evolucao-2-conteudo`. Sem mudança no banco. **Em conferência.**
 | Depoimentos e números com a etiqueta visível sem rolar na seção, a 390 px | passou | `yarn test:e2e` (`exemplos.spec.js`) |
 | Contato e newsletter sem nenhuma requisição, e a tela diz isso | passou | `yarn test:e2e` (`contato.spec.js`) |
 
-Nesta rodada: `yarn test` 73 de 73; `exemplos` e `contato` 51 passaram; `paginas` 56 passaram.
+**No fim da fase, tudo de novo:** `yarn test` 73 de 73; `yarn test:db` `PASS`; `yarn test:e2e` 139 passaram e 7 não se aplicam (menu do celular a 1440 px).
+
+**Conferência:** um agente, uma rodada, 22 itens conferidos nas 7 telas. A primeira tentativa caiu com um reinício da máquina e foi refeita. Dois achados pequenos no menu do celular, confirmados e corrigidos, cada um com teste:
+- tocar no espaço vazio do cabeçalho não fechava o menu;
+- com o celular deitado, "Agendar Horário" ficava fora da tela, sem rolagem (já era assim antes da fase).
 
 ## Assinatura do rodapé
 
@@ -67,5 +71,6 @@ Pedido do Lucas em 27/12/2026: trocada pela Traço escura com a logo DLK, do pac
 
 - [ ] Fase 1: o fluxo inteiro no próprio celular.
 - [ ] Fase 1: no GitHub, trocar o endereço em *About* do repositório, que ainda é o antigo.
+- [ ] Fase 2: o tom dos textos de aviso no Contato, na newsletter e nos botões.
 - [ ] Depois de publicar: recarregar uma página interna no endereço real e ver se os ícones aparecem.
 - [ ] Depois de publicar: em **Actions → Manter acordado**, desligar e religar a tarefa, para os avisos de falha chegarem no seu e-mail.

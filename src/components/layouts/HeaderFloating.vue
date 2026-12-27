@@ -1,6 +1,6 @@
 <template>
   <!-- Componente de Header Flutuante, que permanecerá fixo no topo da página com navegação responsiva -->
-  <header :class="['header-floating', { scrolled }]">
+  <header :class="['header-floating', { scrolled }]" @click="onHeaderClick">
     <nav class="toolbar">
       <div class="logo">
         <router-link to="/" class="nav-link-logo" @click="closeMobileMenu">
@@ -81,6 +81,11 @@ const onKeydown = (event) => {
     closeMobileMenu()
     menuToggle.value?.focus()
   }
+}
+
+// O cabeçalho fica por cima do véu: tocar no espaço vazio dele também é tocar fora
+const onHeaderClick = (event) => {
+  if (!event.target.closest('a, button, .mobile-menu')) closeMobileMenu()
 }
 
 // Fecha o menu quando a rota muda (inclusive pelo botão voltar)
@@ -251,6 +256,10 @@ const menuItems = [
   top: var.$header-height-mobile;
   left: 0;
   right: 0;
+  // Com o celular deitado, o menu é mais alto que a tela
+  max-height: calc(100vh - #{var.$header-height-mobile});
+  max-height: calc(100dvh - #{var.$header-height-mobile});
+  overflow-y: auto;
   background: var.$primary;
   backdrop-filter: blur(20px);
   flex-direction: column;

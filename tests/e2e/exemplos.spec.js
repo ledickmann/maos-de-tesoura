@@ -148,6 +148,24 @@ test.describe('menu do celular', () => {
     await expect(page.locator('#menu-mobile')).toBeHidden()
   })
 
+  test('tocar no espaço vazio do cabeçalho também fecha', async ({ page }) => {
+    await page.goto('')
+    await openMenu(page)
+    await page.touchscreen.tap(195, 35)
+    await expect(page.locator('#menu-mobile')).toBeHidden()
+  })
+
+  test('com o celular deitado, o último botão do menu é alcançável', async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 320 })
+    await page.goto('')
+    await openMenu(page)
+    const button = page.locator('#menu-mobile').getByRole('link', { name: 'Agendar Horário' })
+    await button.scrollIntoViewIfNeeded()
+    await expect(button).toBeInViewport({ ratio: 1 })
+    await button.tap()
+    await expect(page).toHaveURL(/\/booking$/)
+  })
+
   test('alargar a tela com o menu aberto não trava a página', async ({ page }) => {
     await page.goto('')
     await openMenu(page)
