@@ -23,7 +23,7 @@
 </template>
 
 <script setup>
-const props = defineProps({
+defineProps({
   miniCardSection: {
     type: String,
     default: 'mini-card',

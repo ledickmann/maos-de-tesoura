@@ -26,7 +26,7 @@
 <script setup>
 import LineComponent from './LineComponent.vue'
 
-const props = defineProps({
+defineProps({
   classSectionCard: {
     type: String,
     default: 'section-card',

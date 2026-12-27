@@ -276,7 +276,7 @@ const save = async (row, change, send, spoken) => {
   saving += 1
 
   let onScreen
-  let stale = false
+  let stale
   try {
     const doubleTap = new Promise((resolve) => setTimeout(resolve, DOUBLE_TAP_MS))
     const [isNewVisitor] = await Promise.all([send(), doubleTap])

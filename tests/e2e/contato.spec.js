@@ -35,7 +35,13 @@ const watchExits = (page) => {
     await page.waitForTimeout(500)
     expect(exits).toEqual([])
     await expect(page).toHaveURL(/\/maos-de-tesoura\/contato$/)
-    expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0)
+    const stored = await page.evaluate(() => ({ ...localStorage, ...sessionStorage }))
+    // O roteador guarda na aba só a rolagem de cada página, para o voltar
+    const { 'vue-router:scroll': scroll = '{}', ...others } = stored
+    expect(others).toEqual({})
+    for (const position of Object.values(JSON.parse(scroll))) {
+      expect(position).toEqual({ left: expect.any(Number), top: expect.any(Number) })
+    }
     expect(await page.context().cookies()).toEqual([])
   }
 }
