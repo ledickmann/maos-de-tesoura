@@ -34,7 +34,7 @@ O Mãos de Tesoura é o site de demonstração de uma barbearia fictícia, ligad
 3. Até 2 horários futuros por visitante.
 4. Com o servidor fora, o site abre normalmente. Só as telas que usam a agenda mostram aviso com "Tentar de novo".
 5. Uma tarefa no GitHub consulta o banco algumas vezes por dia.
-6. Na assinatura do rodapé, muda **só o usuário no link**, apesar do comentário que pede para não editar.
+6. A assinatura do rodapé passa a ser a **Traço escura com a logo DLK** e o texto "Developer | Lucas Elias Dickmann", do pacote de assinaturas do Lucas, com link para `ledickmann`. Decisão dele em 27/12/2026, no lugar de mudar só o usuário no link.
 
 **Detalhes que decidi sem perguntar** (pequenos e fáceis de desfazer)
 - O primeiro horário oferecido começa pelo menos 30 minutos depois de agora.

@@ -59,6 +59,10 @@ Branch `feat/evolucao-2-conteudo`. Sem mudança no banco. **Em conferência.**
 
 Nesta rodada: `yarn test` 73 de 73; `exemplos` e `contato` 51 passaram; `paginas` 56 passaram.
 
+## Assinatura do rodapé
+
+Pedido do Lucas em 27/12/2026: trocada pela Traço escura com a logo DLK, do pacote dele. Conferida lado a lado com a faixa oficial de 375 px e medida a 320, 375 e 1440 px: 40 px de altura, quadrado de 29 px em y = 5, sem estouro. Capturas em [`docs/assinatura/`](../assinatura/).
+
 ## O que só o Lucas confere
 
 - [ ] Fase 1: o fluxo inteiro no próprio celular.
