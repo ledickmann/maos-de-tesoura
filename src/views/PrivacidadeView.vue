@@ -64,7 +64,7 @@
           <strong>sem o nome</strong>.
         </p>
         <a
-          :href="`${GITHUB_URL}/maos-de-tesoura/issues`"
+          :href="`${PROJECT_URL}/issues`"
           target="_blank"
           rel="noopener noreferrer"
           class="btn btn--primary"
@@ -78,7 +78,7 @@
 </template>
 
 <script setup>
-import { GITHUB_URL } from '@/config/links'
+import { PROJECT_URL } from '@/config/links'
 </script>
 
 <style scoped lang="scss">

@@ -86,6 +86,8 @@
         </div>
       </section>
 
+      <OwnerInvite v-if="showInvite" :has-booking="hasBooking" />
+
       <p class="sr-only" role="status">{{ announcement }}</p>
     </div>
   </div>
@@ -98,8 +100,9 @@ import AgendaRow from '@/components/AgendaRow.vue'
 import ErrorMessage from '@/components/ErrorMessage.vue'
 import ExampleTag from '@/components/ExampleTag.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
+import OwnerInvite from '@/components/OwnerInvite.vue'
 import { getProfessional, professionals } from '@/data/catalog'
-import { getDayAgenda, setBlock, setMark } from '@/services/bookingApi'
+import { getDayAgenda, getMyBookings, setBlock, setMark } from '@/services/bookingApi'
 import { useNotificationStore } from '@/stores/notification'
 import { bookableDays, currentWorkday, fillDay, formatDay, localTime } from '@/utils/dates'
 import { summarizeDay } from '@/utils/daySummary'
@@ -123,6 +126,8 @@ const error = shallowRef(null)
 const loading = ref(true)
 const slow = ref(false)
 const announcement = ref('')
+// Se há agendamento neste aparelho, em qualquer barbeiro ou dia. Null: ainda não se sabe.
+const hasBooking = ref(null)
 let lastLoad = 0
 let slowTimer
 let saves = 0
@@ -150,6 +155,11 @@ const choice = computed(() => {
 const choiceKey = computed(() => `${choice.value.professional.id} ${choice.value.day}`)
 
 const summary = computed(() => summarizeDay(rows.value))
+
+// Só depois de a agenda aparecer e com o título já certo, para ele não trocar na tela
+const showInvite = computed(
+  () => hasBooking.value !== null && (closed.value || rows.value.length > 0),
+)
 
 // Sem entrada nova no histórico: voltar leva à página anterior, e não a cada dia visto
 const open = (professionalId, day) =>
@@ -306,6 +316,17 @@ const block = (row, blocked) =>
     `${localTime(row.startsAt)} ${blocked ? 'bloqueado' : 'livre'}`,
   )
 
+// Vai junto com a agenda, sem atrasar nada. Se falhar, vale o convite de quem não marcou.
+const findBooking = async () => {
+  const bookings = await getMyBookings().catch(() => [])
+  hasBooking.value ||= bookings.length > 0
+}
+
+// O horário da pessoa na lista já responde, mesmo que a consulta demore ou falhe
+watch(rows, (list) => {
+  if (list.some(({ kind }) => kind === 'own')) hasBooking.value = true
+})
+
 const retry = () => {
   error.value = null
   // O botão tocado some, e o foco estava nele
@@ -321,6 +342,7 @@ watch(
   },
   { immediate: true },
 )
+findBooking()
 
 onBeforeUnmount(() => {
   lastLoad += 1

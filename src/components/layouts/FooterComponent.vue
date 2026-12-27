@@ -169,6 +169,18 @@
           <div class="copyright">
             <p>&copy; {{ currentYear }} Mãos de Tesoura. Todos os direitos reservados.</p>
           </div>
+          <p class="footer-invite">
+            Site de demonstração.
+            <a
+              :href="inviteLinks.main.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="footer-bottom-link"
+              >Quer algo assim para o seu negócio?<span class="sr-only">
+                (abre em outra aba)</span
+              ></a
+            >
+          </p>
           <router-link to="/privacidade" class="footer-bottom-link">Privacidade</router-link>
         </div>
       </div>
@@ -179,11 +191,12 @@
 <script setup>
 import { ref, computed, nextTick } from 'vue'
 import { useDemoNotice } from '@/composables/useDemoNotice'
-import { GITHUB_URL } from '@/config/links'
+import { getInviteLinks, GITHUB_URL } from '@/config/links'
 import { services } from '@/data/catalog'
 import { validateEmail } from '@/utils/validation'
 
 const showDemoNotice = useDemoNotice()
+const inviteLinks = getInviteLinks()
 
 const emailNewsletter = ref('')
 const newsletterForm = ref(null)
@@ -499,11 +512,33 @@ const subscribeNewsletter = async () => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 0.5rem 1.5rem;
 
-  @media (max-width: 768px) {
+  // Os três só cabem em uma linha na tela larga
+  @include mx.down(var.$bp-lg) {
     flex-direction: column;
-    gap: 1rem;
     text-align: center;
+  }
+
+  .footer-invite {
+    color: var.$text-on-dark-subtle;
+    font-size: 0.9rem;
+
+    // Um embaixo do outro, o alvo alto do link já separa a frase de Privacidade
+    @include mx.down(var.$bp-lg) {
+      margin: 0.5rem 0 -0.5rem;
+    }
+
+    // Discreto, mas com cara de link no meio da frase
+    .footer-bottom-link {
+      color: var.$text-on-dark-muted;
+      text-decoration: underline;
+      text-underline-offset: 0.25em;
+
+      &:hover {
+        color: var.$secondary;
+      }
+    }
   }
 
   .copyright {

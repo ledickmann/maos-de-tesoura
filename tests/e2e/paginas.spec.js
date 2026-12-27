@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { PROJECT_URL, SYNAPSE_LIVE } from '../../src/config/links.js'
 import { blockCdn, deleteVisitors, trackVisitors } from './apoio.js'
 
 // Os botões de agendar do conteúdo de cada página e o serviço que cada um leva
@@ -48,8 +49,13 @@ const waitForAgenda = async (page, path) => {
 }
 
 const scrollTo = async (page, top) => {
-  await page.evaluate((y) => window.scrollTo(0, y), top)
-  await expect.poll(() => scrollY(page)).toBe(top)
+  // Numa máquina lenta, a página pode ainda estar sendo montada e não ter essa altura
+  await expect
+    .poll(async () => {
+      await page.evaluate((y) => window.scrollTo(0, y), top)
+      return scrollY(page)
+    })
+    .toBe(top)
 }
 
 let visitors
@@ -254,10 +260,15 @@ test('privacidade abre pelo rodapé e leva às issues do projeto', async ({ page
 
 test('todo link do GitHub leva ao usuário certo', async ({ page }) => {
   await page.goto('contato')
-  // Contato, rodapé e assinatura
-  const links = page.locator('a[href*="github.com"]')
-  await expect(links).toHaveCount(3)
-  for (const link of await links.all()) {
-    await expect(link).toHaveAttribute('href', 'https://github.com/ledickmann')
-  }
+  // Contato, ícone do rodapé e assinatura; com o Synapse fora do ar, também o convite do rodapé
+  await expect
+    .poll(() =>
+      page.locator('a[href*="github.com"]').evaluateAll((links) => links.map(({ href }) => href)),
+    )
+    .toEqual([
+      'https://github.com/ledickmann',
+      'https://github.com/ledickmann',
+      ...(SYNAPSE_LIVE ? [] : [PROJECT_URL]),
+      'https://github.com/ledickmann',
+    ])
 })
