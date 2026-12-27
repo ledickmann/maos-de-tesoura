@@ -4,6 +4,10 @@
  */
 
 const TIME_ZONE = 'America/Sao_Paulo'
+const SLOT_MS = 30 * 60 * 1000
+
+// Hora em que a casa fecha, do domingo (0: não abre) ao sábado
+const CLOSING_HOURS = [0, 19, 19, 19, 19, 19, 17]
 
 const instantFormatter = new Intl.DateTimeFormat('en-US', {
   timeZone: TIME_ZONE,
@@ -53,6 +57,32 @@ export const bookableDays = () => {
 
 // 0 é domingo
 export const weekday = (day) => dayToDate(day).getUTCDay()
+
+// Hoje ou, com a casa já fechada, o próximo dia aberto
+export const currentWorkday = () => {
+  const { hour } = localParts(new Date())
+  return bookableDays().find(
+    (day, index) => CLOSING_HOURS[weekday(day)] > (index === 0 ? Number(hour) : 0),
+  )
+}
+
+// O dia em ordem: os horários ocupados e, no resto, um bloco livre a cada 30 minutos
+export const fillDay = ({ opensAt, closesAt, rows }) => {
+  const filled = []
+  let cursor = Date.parse(opensAt)
+  const addFreeUntil = (end) => {
+    for (; cursor < end; cursor += SLOT_MS) {
+      filled.push({ kind: 'free', startsAt: new Date(cursor).toISOString() })
+    }
+  }
+  for (const row of rows) {
+    addFreeUntil(Date.parse(row.startsAt))
+    filled.push(row)
+    cursor = Date.parse(row.endsAt)
+  }
+  addFreeUntil(Date.parse(closesAt))
+  return filled
+}
 
 // 'Segunda, 4 de janeiro'
 export const formatDay = (day) =>

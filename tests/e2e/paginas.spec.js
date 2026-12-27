@@ -28,6 +28,7 @@ const pages = [
   { path: 'about', title: 'Sobre | Mãos de Tesoura', heading: 'Nossa História' },
   { path: 'contato', title: 'Contato | Mãos de Tesoura', heading: 'Entre em Contato' },
   { path: 'privacidade', title: 'Privacidade | Mãos de Tesoura', heading: 'Privacidade' },
+  { path: 'agenda', title: 'Agenda do dia | Mãos de Tesoura', heading: 'Agenda do dia' },
 ]
 
 const bookingUrl = (service) =>

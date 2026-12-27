@@ -4,13 +4,17 @@
 
     <ErrorMessage v-else-if="error" :message="error.message" @retry="load" />
 
-    <BookingSummary
-      v-else-if="booking"
-      :service="getService(booking.serviceId)"
-      :professional="getProfessional(booking.professionalId)"
-      :starts-at="booking.startsAt"
-      :name="booking.name"
-    />
+    <template v-else-if="booking">
+      <BookingSummary
+        :service="getService(booking.serviceId)"
+        :professional="getProfessional(booking.professionalId)"
+        :starts-at="booking.startsAt"
+        :name="booking.name"
+      />
+      <router-link v-if="agendaLink" :to="agendaLink" class="btn btn--primary btn--lg agenda-link">
+        Ver como o barbeiro recebe
+      </router-link>
+    </template>
 
     <div v-else class="not-found">
       <p>
@@ -31,6 +35,7 @@ import ErrorMessage from '@/components/ErrorMessage.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import { getProfessional, getService } from '@/data/catalog'
 import { getBooking } from '@/services/bookingApi'
+import { bookableDays, localDay } from '@/utils/dates'
 
 const route = useRoute()
 
@@ -46,6 +51,14 @@ const title = computed(() => {
 const subtitle = computed(() =>
   booking.value ? 'Demonstração: não há atendimento de verdade' : '',
 )
+
+// A agenda vai de hoje em diante: um horário que já passou não está mais nela
+const agendaLink = computed(() => {
+  const { id, professionalId, startsAt } = booking.value
+  const day = localDay(startsAt)
+  if (!bookableDays().includes(day)) return null
+  return { name: 'agenda', query: { barbeiro: professionalId, dia: day, horario: id } }
+})
 
 const load = async () => {
   const { id } = route.params
@@ -76,6 +89,11 @@ watch(() => route.params.id, load, { immediate: true })
 
 <style scoped lang="scss">
 @use '@/assets/styles/scss/_variables.scss' as var;
+
+.agenda-link {
+  width: 100%;
+  padding-inline: 1rem;
+}
 
 .not-found {
   text-align: center;

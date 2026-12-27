@@ -27,6 +27,12 @@ const router = createRouter({
       component: () => import('../views/ConfirmacaoView.vue'),
     },
     {
+      path: '/agenda',
+      name: 'agenda',
+      meta: { title: 'Agenda do dia' },
+      component: () => import('../views/AgendaView.vue'),
+    },
+    {
       path: '/contato',
       name: 'contato',
       meta: { title: 'Contato' },
@@ -54,9 +60,13 @@ const router = createRouter({
   // Tocar no link da página atual (Home, logo) também passa por aqui
   scrollBehavior(to, from, savedPosition) {
     if (savedPosition) return savedPosition
+    // Na agenda, trocar de barbeiro ou de dia não tira a pessoa do lugar
+    if (to.name === 'agenda' && from.name === 'agenda' && to.query.dia) return false
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const behavior = to.path === from.path && !reduceMotion ? 'smooth' : 'auto'
+    // A agenda rola sozinha até o horário da pessoa: uma animação no meio atrapalharia a conta
+    const smooth = to.path === from.path && to.name !== 'agenda' && !reduceMotion
+    const behavior = smooth ? 'smooth' : 'auto'
     // 100px: o destino não fica escondido atrás do header fixo
     if (to.hash) return { el: to.hash, top: 100, behavior }
     return { top: 0, behavior }

@@ -184,6 +184,74 @@ describe('confirmar', () => {
   })
 })
 
+describe('agenda do dia', () => {
+  const own = {
+    kind: 'own',
+    id: request.id,
+    starts_at: '2027-01-04T12:00:00+00:00',
+    ends_at: '2027-01-04T12:30:00+00:00',
+    service_id: 1,
+    customer_name: 'Ana',
+  }
+  const reserved = {
+    kind: 'reserved',
+    starts_at: '2027-01-04T13:00:00+00:00',
+    ends_at: '2027-01-04T13:30:00+00:00',
+  }
+  const day = {
+    opens_at: '2027-01-04T12:00:00+00:00',
+    closes_at: '2027-01-04T22:00:00+00:00',
+    rows: [own, reserved],
+  }
+
+  it('entra na primeira vez e devolve as linhas prontas', async () => {
+    let body
+    answers.get_day_agenda = (_url, init) => {
+      body = JSON.parse(init.body)
+      return json(day)
+    }
+    expect(await api.getDayAgenda(1, '2027-01-04')).toEqual({
+      opensAt: day.opens_at,
+      closesAt: day.closes_at,
+      rows: [
+        {
+          kind: 'own',
+          id: own.id,
+          startsAt: own.starts_at,
+          endsAt: own.ends_at,
+          serviceId: 1,
+          name: 'Ana',
+        },
+        { kind: 'reserved', startsAt: reserved.starts_at, endsAt: reserved.ends_at },
+      ],
+    })
+    expect(body).toEqual({ p_professional: 1, p_day: '2027-01-04' })
+    await api.getDayAgenda(1, '2027-01-05')
+    expect(calls).toEqual(['signup', 'get_day_agenda', 'get_day_agenda'])
+  })
+
+  it('duas trocas rápidas na primeira visita criam um usuário só', async () => {
+    answers.get_day_agenda = () => json(day)
+    await Promise.all([api.getDayAgenda(1, '2027-01-04'), api.getDayAgenda(2, '2027-01-04')])
+    expect(calls).toEqual(['signup', 'get_day_agenda', 'get_day_agenda'])
+  })
+
+  it('usuário apagado: entra de novo e repete uma vez', async () => {
+    const replies = [() => dbError('NO_SESSION'), () => json(day)]
+    answers.get_day_agenda = () => replies.shift()()
+    expect((await api.getDayAgenda(1, '2027-01-04')).rows).toHaveLength(2)
+    expect(calls).toEqual(['signup', 'get_day_agenda', 'logout', 'signup', 'get_day_agenda'])
+  })
+
+  it('depois de um login que falhou, tentar de novo entra', async () => {
+    answers.signup = () => json({ message: 'erro interno' }, 500)
+    expect(await codeOf(api.getDayAgenda(1, '2027-01-04'))).toBe('OFFLINE')
+    answers.signup = session
+    answers.get_day_agenda = () => json(day)
+    expect((await api.getDayAgenda(1, '2027-01-04')).rows).toHaveLength(2)
+  })
+})
+
 describe('ler um agendamento', () => {
   it('sem sessão devolve null sem chamar nada', async () => {
     expect(await api.getBooking(request.id)).toBeNull()

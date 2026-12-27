@@ -104,9 +104,15 @@ const hasSession = async (client) => {
   return false
 }
 
+let signingIn = null
+
+// Sem sessão, cria o usuário anônimo. Dois pedidos ao mesmo tempo dividem o mesmo login.
 const ensureSession = async (client) => {
   if (await hasSession(client)) return
-  const { error } = await client.auth.signInAnonymously()
+  signingIn ??= client.auth.signInAnonymously().finally(() => {
+    signingIn = null
+  })
+  const { error } = await signingIn
   if (error) throw toBookingError(error)
 }
 
@@ -178,7 +184,7 @@ const sendBooking = ({ id, serviceId, professionalId, startsAt, name }) =>
     }),
   )
 
-// Único lugar que cria o usuário anônimo. Repetir com o mesmo id não duplica.
+// Repetir com o mesmo id não duplica
 export const book = async (request) => {
   try {
     return await sendBooking(request)
@@ -190,3 +196,30 @@ export const book = async (request) => {
     throw error
   }
 }
+
+// Um dia da agenda de um barbeiro. `opensAt` null: a casa não abre.
+export const getDayAgenda = (professionalId, day) =>
+  runOperation((client, signal) =>
+    withFreshSession(client, async () => {
+      await ensureSession(client)
+      const agenda = await send(
+        client
+          .rpc('get_day_agenda', { p_professional: professionalId, p_day: day })
+          .abortSignal(signal),
+      )
+      return {
+        opensAt: agenda.opens_at,
+        closesAt: agenda.closes_at,
+        // `reserved`, de outro visitante, só traz o início e o fim
+        rows: agenda.rows.map((row) => ({
+          kind: row.kind,
+          id: row.id,
+          startsAt: row.starts_at,
+          endsAt: row.ends_at,
+          serviceId: row.service_id,
+          name: row.customer_name,
+          phone: row.customer_phone,
+        })),
+      }
+    }),
+  )
