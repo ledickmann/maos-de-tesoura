@@ -449,6 +449,12 @@ test('servidor fora: avisa em cada passo, não afirma nada, e volta', async ({ p
   await button(page, 'Confirmar novo horário').click()
   await expect(alert).toContainText(`Não deu para confirmar a mudança. ${OFFLINE}`)
   expect(saved()).toEqual([before])
+
+  // Com as barras do navegador, sobra menos tela: o aviso aparece junto do botão
+  await page.setViewportSize({ width: page.viewportSize().width, height: 664 })
+  await button(page, 'Confirmar novo horário').click()
+  await expect(alert).toContainText('Não deu para confirmar a mudança.')
+  await expect(alert).toBeInViewport({ ratio: 1 })
   await goBack()
   await button(page, 'Confirmar novo horário').click()
   await expect(toast(page, 'Horário remarcado')).toBeVisible()
@@ -539,6 +545,23 @@ test('quem sai da tela enquanto cancela é avisado onde estiver', async ({ page 
   await expect(toast(page, 'Horário cancelado')).toBeVisible()
   await expect(page).toHaveURL(/contato$/)
   expect(saved()).toEqual([])
+})
+
+test('quem sai e volta no meio da gravação vê a lista já mudada', async ({ page }) => {
+  await bookAndOpen(page)
+  await page.route(rpc('reschedule'), async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.continue()
+  })
+  await openReschedule(page)
+  await chooseLater(page)
+  await button(page, 'Confirmar novo horário').click()
+  const footer = page.getByRole('contentinfo')
+  await footer.getByRole('link', { name: 'Contato' }).click()
+  await expect(page).toHaveURL(/contato$/)
+  await footer.getByRole('link', { name: 'Meus horários' }).click()
+  await expect(toast(page, 'Horário remarcado')).toBeVisible()
+  await expect(cards(page).getByRole('heading')).toHaveText(formatMoment(saved()[0].startsAt))
 })
 
 test('pelo teclado, do começo ao fim', async ({ page }) => {

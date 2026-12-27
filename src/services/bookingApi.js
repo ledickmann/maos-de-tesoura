@@ -190,8 +190,21 @@ export const getBooking = async (id) => {
   return booking
 }
 
-// Todos, em ordem de data
-export const getMyBookings = () => readOwn((query) => query.order('starts_at'))
+// Cancelamentos e remarcações ainda sem resposta
+const changes = new Set()
+const track = (change) => {
+  changes.add(change)
+  const forget = () => changes.delete(change)
+  change.then(forget, forget)
+  return change
+}
+
+// Todos, em ordem de data. Quem saiu de Meus horários no meio de uma mudança e já
+// voltou espera por ela, para não ver o horário antigo.
+export const getMyBookings = async () => {
+  await Promise.allSettled(changes)
+  return readOwn((query) => query.order('starts_at'))
+}
 
 const sendBooking = ({ id, serviceId, professionalId, startsAt, name }) =>
   runOperation((client, signal) =>
@@ -299,16 +312,18 @@ const cancelOnce = (id) =>
   })
 
 export const cancelBooking = (id) =>
-  cancelOnce(id).catch((error) => {
-    if (error.code !== 'OFFLINE') throw error
-    // Pode ter apagado e só a resposta ter se perdido. Repetir não tem risco.
-    return cancelOnce(id)
-  })
+  track(
+    cancelOnce(id).catch((error) => {
+      if (error.code !== 'OFFLINE') throw error
+      // Pode ter apagado e só a resposta ter se perdido. Repetir não tem risco.
+      return cancelOnce(id)
+    }),
+  )
 
 // Inícios livres para este agendamento, em ordem. O horário atual dele também vem.
 export const getRescheduleSlots = (id) => callOwn('get_reschedule_slots', { p_id: id })
 
-export const rescheduleBooking = async (id, startsAt) => {
+const saveReschedule = async (id, startsAt) => {
   try {
     return toBooking(await callOwn('reschedule', { p_id: id, p_starts_at: startsAt }))
   } catch (error) {
@@ -320,3 +335,5 @@ export const rescheduleBooking = async (id, startsAt) => {
     throw error
   }
 }
+
+export const rescheduleBooking = (id, startsAt) => track(saveReschedule(id, startsAt))

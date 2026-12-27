@@ -12,20 +12,19 @@
       Horário atual: <strong>{{ formatMoment(booking.startsAt) }}</strong>
     </p>
 
-    <p v-if="notice" class="form-notice" role="alert">{{ notice }}</p>
+    <p v-if="slotNotice" class="form-notice" role="alert">{{ slotNotice }}</p>
 
     <LoadingSpinner v-if="loading" message="Buscando os horários livres..." />
 
     <ErrorMessage v-else-if="error" :message="error.message" @retry="retry" />
-
-    <p v-else-if="!day">Este barbeiro não tem outro horário livre nos próximos dias.</p>
 
     <template v-else>
       <p v-if="endsEarly" class="last-day">
         Último dia para remarcar: {{ formatDay(lastDay) }}. O agendamento é apagado 7 dias depois de
         criado.
       </p>
-      <div :inert="saving">
+      <p v-if="!day">Este barbeiro não tem outro horário livre nos próximos dias.</p>
+      <div v-else :inert="saving">
         <DayTimePicker
           :days="days"
           :day="day"
@@ -40,6 +39,7 @@
       <p v-if="startsAt">
         Novo horário: <strong>{{ formatMoment(startsAt) }}</strong>
       </p>
+      <p v-if="failure" class="form-notice" role="alert">{{ failure }}</p>
       <div class="action-buttons">
         <button
           v-if="startsAt"
@@ -86,7 +86,9 @@ const startsAt = ref(null)
 const loading = ref(true)
 const error = shallowRef(null)
 const saving = ref(false)
-const notice = ref('')
+// Cada aviso aparece onde a pessoa resolve: nos horários ou junto do botão
+const slotNotice = ref('')
+const failure = ref('')
 let unsure = false
 let left = false
 
@@ -134,12 +136,14 @@ const chooseDay = (value) => {
   if (value === day.value) return
   day.value = value
   startsAt.value = null
+  failure.value = ''
 }
 
 // No celular, o botão de confirmar nasce fora da tela
 const chooseTime = async (slot) => {
   startsAt.value = slot
-  notice.value = ''
+  slotNotice.value = ''
+  failure.value = ''
   await nextTick()
   scroll(decision.value, 'nearest')
 }
@@ -147,7 +151,7 @@ const chooseTime = async (slot) => {
 const save = async () => {
   if (saving.value) return
   saving.value = true
-  notice.value = ''
+  failure.value = ''
   try {
     const saved = await rescheduleBooking(props.booking.id, startsAt.value)
     notificationStore.showSuccess(`Horário remarcado: ${formatMoment(saved.startsAt)}.`)
@@ -158,7 +162,7 @@ const save = async () => {
   saving.value = false
 }
 
-const fail = (reason) => {
+const fail = async (reason) => {
   // Sem resposta, não dá para saber: o banco pode ter gravado
   const lost = reason.code === 'OFFLINE'
   unsure ||= lost
@@ -166,13 +170,16 @@ const fail = (reason) => {
 
   if (left) return notificationStore.showError(message, { duration: 8000 })
   if (isRefusal(reason)) return emit('refused', reason, unsure)
-  notice.value = message
   if (reason.code === 'SLOT_TAKEN' || reason.code === 'INVALID_SLOT') {
+    slotNotice.value = message
     // O botão de confirmar some com a escolha, e o foco estava nele
     form.value.focus({ preventScroll: true })
     scroll(form.value, 'start')
-    load()
+    return load()
   }
+  failure.value = message
+  await nextTick()
+  scroll(decision.value, 'nearest')
 }
 
 const close = () => {
