@@ -48,6 +48,8 @@
       </button>
     </nav>
   </header>
+  <!-- Fora do header: o backdrop-filter prenderia o véu ao tamanho dele -->
+  <div v-if="mobileMenuOpen" class="menu-veil" @click="closeMobileMenu"></div>
 </template>
 
 <script setup>
@@ -285,6 +287,20 @@ const menuItems = [
   .mobile-btn-accent {
     padding: 1rem 2rem;
     margin-top: 1rem;
+  }
+}
+
+// Recebe o toque fora do menu, que assim só fecha e não aciona o que está embaixo.
+// Some junto com o menu quando a janela alarga.
+.menu-veil {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: var.$z-menu;
+  background: rgba(var.$primary, 0.5);
+
+  @include mx.down(var.$bp-lg) {
+    display: block;
   }
 }
 

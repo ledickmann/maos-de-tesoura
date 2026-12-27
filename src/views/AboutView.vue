@@ -9,17 +9,18 @@
       <div class="hero-content">
         <h1 class="hero-title">Nossa História</h1>
         <p class="hero-subtitle">Mais de 16 anos dedicados à arte da barbearia clássica</p>
+        <ExampleTag compact>Números de exemplo</ExampleTag>
         <div class="hero-stats">
           <div class="stat-item">
-            <span class="stat-number">16+</span>
+            <span class="stat-number">{{ stats.years }}</span>
             <span class="stat-label">Anos de Tradição</span>
           </div>
           <div class="stat-item">
-            <span class="stat-number">5000+</span>
+            <span class="stat-number">{{ stats.clients }}</span>
             <span class="stat-label">Clientes Satisfeitos</span>
           </div>
           <div class="stat-item">
-            <span class="stat-number">10+</span>
+            <span class="stat-number">{{ stats.professionals }}</span>
             <span class="stat-label">Profissionais</span>
           </div>
         </div>
@@ -79,20 +80,21 @@
           </div>
 
           <div class="story-stats">
+            <p class="stats-caption"><ExampleTag compact>Números de exemplo</ExampleTag></p>
             <div class="stat-card">
-              <div class="stat-number">10+</div>
+              <div class="stat-number">{{ stats.years }}</div>
               <div class="stat-label">Anos de Experiência</div>
             </div>
             <div class="stat-card">
-              <div class="stat-number">5000+</div>
+              <div class="stat-number">{{ stats.clients }}</div>
               <div class="stat-label">Clientes Satisfeitos</div>
             </div>
             <div class="stat-card">
-              <div class="stat-number">3</div>
+              <div class="stat-number">{{ stats.professionals }}</div>
               <div class="stat-label">Profissionais Especialistas</div>
             </div>
             <div class="stat-card">
-              <div class="stat-number">98%</div>
+              <div class="stat-number">{{ stats.satisfaction }}</div>
               <div class="stat-label">Satisfação dos Clientes</div>
             </div>
           </div>
@@ -203,7 +205,8 @@
 </template>
 
 <script setup>
-import { professionals } from '@/data/catalog'
+import { professionals, stats } from '@/data/catalog'
+import ExampleTag from '@/components/ExampleTag.vue'
 import bannerImage from '@/assets/images/banner-about-img.jpg'
 </script>
 
@@ -232,6 +235,11 @@ import bannerImage from '@/assets/images/banner-about-img.jpg'
   @include mx.down(var.$bp-md) {
     height: 80vh;
     min-height: 500px;
+  }
+
+  // Em telas baixas, o título não fica embaixo do header fixo
+  @include mx.down(var.$bp-sm) {
+    padding-top: var.$header-height-mobile;
   }
 }
 
@@ -310,7 +318,7 @@ import bannerImage from '@/assets/images/banner-about-img.jpg'
   display: flex;
   justify-content: center;
   gap: 3rem;
-  margin-top: 2rem;
+  margin-top: 1.5rem;
 
   @include mx.down(var.$bp-md) {
     gap: 2rem;
@@ -456,6 +464,11 @@ import bannerImage from '@/assets/images/banner-about-img.jpg'
   }
 }
 
+.stats-caption {
+  flex-basis: 100%;
+  text-align: center;
+}
+
 // Texto $primary sobre o laranja, sem opacidade: 6,26:1 no início do gradiente e 4,99:1 no fim
 .stat-card {
   background: var.$gradient-primary;
@@ -473,6 +486,7 @@ import bannerImage from '@/assets/images/banner-about-img.jpg'
 
   @include mx.down(var.$bp-md) {
     flex: 1 1 calc(50% - 0.75rem);
+    padding: 2rem 0.75rem;
   }
 
   .stat-number {
@@ -480,6 +494,10 @@ import bannerImage from '@/assets/images/banner-about-img.jpg'
     font-weight: 700;
     font-family: var.$font-family-primary;
     margin-bottom: 0.5rem;
+
+    @include mx.down(var.$bp-sm) {
+      font-size: 2rem;
+    }
   }
 
   .stat-label {

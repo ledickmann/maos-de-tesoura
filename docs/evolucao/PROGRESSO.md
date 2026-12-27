@@ -50,6 +50,6 @@ Branch `feat/evolucao-1-basico`. Migração no projeto real: `20261227081943_age
 ## O que só o Lucas confere
 
 - [ ] Fase 1: o fluxo inteiro no próprio celular.
-- [ ] Fase 1: no GitHub, trocar o endereço em *About* do repositório, que ainda é o antigo, e ver se *Issues* está ligado (a página de privacidade manda pedidos para lá).
+- [ ] Fase 1: no GitHub, trocar o endereço em *About* do repositório, que ainda é o antigo.
 - [ ] Depois de publicar: recarregar uma página interna no endereço real e ver se os ícones aparecem.
 - [ ] Depois de publicar: em **Actions → Manter acordado**, desligar e religar a tarefa, para os avisos de falha chegarem no seu e-mail.

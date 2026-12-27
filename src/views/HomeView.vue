@@ -45,7 +45,7 @@
       <div class="container">
         <div class="about-grid">
           <div class="about-content">
-            <span class="section-tag">Desde 2009</span>
+            <ExampleTag class="section-tag">Desde 2009</ExampleTag>
             <h2>Tradição e Qualidade</h2>
             <p class="lead">
               Há mais de 16 anos dedicados à arte da barbearia clássica, combinando técnicas
@@ -83,17 +83,22 @@
               loading="lazy"
             />
             <div class="stats-overlay">
+              <p class="stats-caption"><ExampleTag compact>Números de exemplo</ExampleTag></p>
               <div class="stat-item">
-                <span class="stat-number">3000+</span>
+                <span class="stat-number">{{ stats.clients }}</span>
                 <span class="stat-label">Clientes</span>
               </div>
               <div class="stat-item">
-                <span class="stat-number">16+</span>
+                <span class="stat-number">{{ stats.years }}</span>
                 <span class="stat-label">Anos</span>
               </div>
               <div class="stat-item">
-                <span class="stat-number">96%</span>
+                <span class="stat-number">{{ stats.satisfaction }}</span>
                 <span class="stat-label">Satisfação</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-number">{{ stats.professionals }}</span>
+                <span class="stat-label">Profissionais</span>
               </div>
             </div>
           </div>
@@ -146,8 +151,9 @@
     <section class="testimonials">
       <div class="container">
         <div class="section-header">
+          <ExampleTag class="section-tag" />
           <h2>O que Nossos Clientes Dizem</h2>
-          <p>Depoimentos reais de quem confia no nosso trabalho</p>
+          <p>Depoimentos de exemplo, para mostrar como ficaria</p>
         </div>
 
         <div class="testimonials-grid">
@@ -189,15 +195,14 @@
               <i class="fas fa-calendar-check" aria-hidden="true"></i>
               Agendar Horário
             </router-link>
-            <a
-              href="https://wa.me/5511987654321"
+            <button
+              type="button"
               class="btn btn--whatsapp btn--lg"
-              target="_blank"
-              rel="noopener noreferrer"
+              @click="showDemoNotice('o WhatsApp')"
             >
               <i class="fab fa-whatsapp" aria-hidden="true"></i>
               WhatsApp
-            </a>
+            </button>
           </div>
         </div>
       </div>
@@ -208,14 +213,17 @@
 <script setup>
 import { storeToRefs } from 'pinia'
 import { useContentStore } from '@/stores/content'
-import { services, professionals } from '@/data/catalog'
+import { services, professionals, stats } from '@/data/catalog'
+import { useDemoNotice } from '@/composables/useDemoNotice'
 import BannerComponent from '@/components/BannerComponent.vue'
+import ExampleTag from '@/components/ExampleTag.vue'
 import { formatPrice } from '@/utils/format'
 
 // Importar as imagens
 import barberBannerImg from '@/assets/images/barber-banner.jpg'
 
 const { testimonials } = storeToRefs(useContentStore())
+const showDemoNotice = useDemoNotice()
 
 // Apenas 3 serviços em destaque na home
 const featuredServices = services.slice(0, 3)
@@ -227,6 +235,10 @@ const featuredServices = services.slice(0, 3)
 
 .container {
   @include mx.container;
+}
+
+.section-tag {
+  margin-bottom: 1rem;
 }
 
 // Section Headers
@@ -402,18 +414,6 @@ const featuredServices = services.slice(0, 3)
   flex: 1;
   min-width: 300px;
 
-  // Texto escuro sobre o laranja: 6,26:1
-  .section-tag {
-    display: inline-block;
-    background: var.$secondary;
-    color: var.$primary;
-    padding: 0.5rem 1rem;
-    border-radius: var.$radius-pill;
-    font-size: 0.9rem;
-    font-weight: 600;
-    margin-bottom: 1rem;
-  }
-
   h2 {
     font-family: var.$font-family-secondary;
     font-size: 2.5rem;
@@ -486,21 +486,26 @@ const featuredServices = services.slice(0, 3)
   background: rgba(var.$accent-light, 0.95);
   backdrop-filter: blur(10px);
   border-radius: var.$radius-xl;
-  padding: 2rem;
+  padding: 1.5rem;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-around;
   align-items: center;
+  gap: 1rem 0.5rem;
   box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
   border: 1px solid var.$border-color;
 
   // Abaixo da foto, para não cobrir metade dela
   @include mx.down(var.$bp-md) {
     position: static;
-    flex-direction: column;
-    gap: 1rem;
     padding: 1rem;
     margin-top: 1rem;
     border-radius: var.$radius-lg;
+  }
+
+  .stats-caption {
+    flex-basis: 100%;
+    text-align: center;
   }
 
   .stat-item {
@@ -510,6 +515,11 @@ const featuredServices = services.slice(0, 3)
     align-items: center;
     gap: 0.5rem;
 
+    // Dois por linha no celular
+    @include mx.down(var.$bp-sm) {
+      flex-basis: 40%;
+    }
+
     .stat-number {
       font-size: 2rem;
       font-weight: bold;
@@ -518,6 +528,11 @@ const featuredServices = services.slice(0, 3)
 
       @media (max-width: 768px) {
         font-size: 1.8rem;
+      }
+
+      // Foto estreita, ao lado do texto: os quatro números cabem em uma linha
+      @media (min-width: var.$bp-lg + 1px) and (max-width: 1200px) {
+        font-size: 1.5rem;
       }
     }
 
