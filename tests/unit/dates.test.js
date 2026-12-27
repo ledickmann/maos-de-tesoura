@@ -12,6 +12,7 @@ import {
   localDay,
   localTime,
   weekday,
+  weekdayName,
 } from '@/utils/dates'
 
 beforeEach(() => {
@@ -58,6 +59,19 @@ describe('sábado às 16h30', () => {
     expect(formatDayShort(today)).toBe('Sáb 9/1')
     expect(formatDayShort(tomorrow)).toBe('Dom 10/1')
   })
+})
+
+it('dia da semana em minúsculas e sem "-feira"', () => {
+  const days = Array.from({ length: 7 }, (_, index) => addDays('2027-01-03', index))
+  expect(days.map(weekdayName)).toEqual([
+    'domingo',
+    'segunda',
+    'terça',
+    'quarta',
+    'quinta',
+    'sexta',
+    'sábado',
+  ])
 })
 
 describe('virada de ano', () => {

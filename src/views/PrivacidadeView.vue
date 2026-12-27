@@ -44,6 +44,11 @@
           horário não está livre. As marcas e os bloqueios eles não veem: para eles, um horário que
           você bloqueou continua livre.
         </p>
+        <p>
+          Se você salvar o horário no seu calendário, ele fica lá até você apagar, mesmo depois de
+          cancelar aqui. No Google Agenda, o serviço, o barbeiro e a hora vão para o Google. O nome
+          não vai.
+        </p>
       </section>
 
       <section>

@@ -125,6 +125,24 @@ Branch `feat/evolucao-5-meus-horarios`. Migração no projeto real: `20261227110
 - num celular com pouca altura, o aviso de falha ao remarcar ficava fora da tela;
 - quem saía e voltava no meio de uma gravação via o horário antigo.
 
+## Fase 6: lembrete contra faltas
+
+Branch `feat/evolucao-6-lembrete`. Sem mudança no banco.
+
+| Pronto quando | Estado | Prova |
+|---|---|---|
+| O `.ics` tem data, hora, fuso e duração certos e abre num leitor de calendário | passou | `yarn test` (`calendar.test.js`) e `yarn test:e2e` (`lembrete.spec.js`); por fora, 48 arquivos baixados do site, com o aparelho em 4 fusos, lidos com `icalendar` e `vobject` e comparados com o banco: 0 diferenças |
+| O link do Google abre com os mesmos dados | passou, até a porta do Google | os 48 links decodificados têm os mesmos dados, e abrem em outra aba. A página do Google pede login e não foi aberta: está na lista do Lucas |
+| Nenhuma requisição ao mostrar o balão | passou | `yarn test:e2e`; baixar o `.ics` também não faz nenhuma |
+
+Capturas: [390 px](capturas/fase-6-lembrete-390.png), [1440 px](capturas/fase-6-lembrete-1440.png).
+
+**No fim da fase, tudo de novo:** `yarn test` 155 de 155; `yarn test:db` 620 asserções, `PASS`; `yarn test:integration` 42 de 42; `yarn test:e2e` 266 passaram e 8 não se aplicam. Depois da correção da conferência, `lembrete.spec.js` e `paginas.spec.js` de novo: todos passaram.
+
+**Conferência:** um agente, uma rodada, 22 itens. Um achado pequeno, confirmado e corrigido com teste: a confirmação deixada aberta de um dia para o outro ainda dizia "amanhã". A página de privacidade passou a dizer o que acontece com o que a pessoa salva no próprio calendário.
+
+**Limite que fica:** quem salva no calendário e depois remarca ou cancela continua com o evento antigo lá. Pelo `.ics`, alguns calendários atualizam o mesmo evento; pelo Google, é criado outro.
+
 ## Assinatura do rodapé
 
 Pedido do Lucas em 27/12/2026: trocada pela Traço escura com a logo DLK, do pacote dele. Conferida lado a lado com a faixa oficial de 375 px e medida a 320, 375 e 1440 px: 40 px de altura, quadrado de 29 px em y = 5, sem estouro. Capturas em [`docs/assinatura/`](../assinatura/).
@@ -137,5 +155,6 @@ Pedido do Lucas em 27/12/2026: trocada pela Traço escura com a logo DLK, do pac
 - [ ] Fase 3: se a passagem de cliente para barbeiro causa o efeito desejado.
 - [ ] Fase 4: se o resumo (clientes, faltas e previsto) é o que um dono olharia primeiro.
 - [ ] Fase 5: fechar e reabrir o navegador do próprio celular e achar o horário em "Meus horários".
+- [ ] Fase 6: salvar de verdade no iPhone (Safari e Chrome) e no Android, pelos dois botões, e abrindo o site por dentro do WhatsApp ou do Instagram.
 - [ ] Depois de publicar: recarregar uma página interna no endereço real e ver se os ícones aparecem.
 - [ ] Depois de publicar: em **Actions → Manter acordado**, desligar e religar a tarefa, para os avisos de falha chegarem no seu e-mail.

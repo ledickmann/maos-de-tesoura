@@ -71,11 +71,15 @@
         </button>
       </div>
     </div>
+
+    <!-- Com um painel aberto, só a decisão dele fica na tela -->
+    <CalendarButtons v-if="timing !== 'past' && !panel" class="card-calendar" :booking="booking" />
   </li>
 </template>
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, useId } from 'vue'
+import CalendarButtons from '@/components/CalendarButtons.vue'
 import RescheduleForm from '@/components/RescheduleForm.vue'
 import { getProfessional, getService } from '@/data/catalog'
 import { cancelBooking, TOO_LATE_MESSAGE } from '@/services/bookingApi'
@@ -146,6 +150,7 @@ const onRefused = async (error, isUnsure) => {
   if (error.code !== 'TOO_LATE') return emit('gone', error.message)
   if (isUnsure) return emit('outdated')
   refusedAsLate.value = true
+  panel.value = null
   await nextTick()
   ;(lateNotice.value ?? title.value).focus()
 }
@@ -238,6 +243,10 @@ h2 {
 
 .card-actions {
   margin-top: 1rem;
+}
+
+.card-calendar {
+  margin-top: 0.75rem;
 }
 
 .question {
