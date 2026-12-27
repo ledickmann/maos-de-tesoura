@@ -16,7 +16,7 @@
             </p>
             <div class="social-links">
               <a
-                href="https://github.com/ldickmann"
+                :href="GITHUB_URL"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="social-link github"
@@ -42,14 +42,6 @@
               >
                 <i class="fab fa-whatsapp" aria-hidden="true"></i>
               </a>
-              <a
-                href="#"
-                class="social-link instagram"
-                aria-label="Instagram"
-                @click="showNotImplemented"
-              >
-                <i class="fab fa-instagram" aria-hidden="true"></i>
-              </a>
             </div>
           </div>
 
@@ -57,15 +49,11 @@
           <div class="footer-section">
             <h2>Links Rápidos</h2>
             <ul class="footer-links">
-              <li>
-                <router-link :to="{ path: '/', hash: '#home' }" @click="scrollToTop"
-                  >Home</router-link
-                >
-              </li>
-              <li><router-link to="/servicos" @click="scrollToTop">Serviços</router-link></li>
-              <li><router-link to="/about" @click="scrollToTop">Sobre Nós</router-link></li>
-              <li><router-link to="/contato" @click="scrollToTop">Contato</router-link></li>
-              <li><router-link to="/booking" @click="scrollToTop">Agendamento</router-link></li>
+              <li><router-link to="/">Home</router-link></li>
+              <li><router-link to="/servicos">Serviços</router-link></li>
+              <li><router-link to="/about">Sobre Nós</router-link></li>
+              <li><router-link to="/contato">Contato</router-link></li>
+              <li><router-link to="/booking">Agendamento</router-link></li>
             </ul>
           </div>
 
@@ -73,10 +61,11 @@
           <div class="footer-section">
             <h2>Nossos Serviços</h2>
             <ul class="footer-links">
-              <li><a href="#" @click="selectService(1)">Corte de Cabelo</a></li>
-              <li><a href="#" @click="selectService(2)">Barba + Bigode</a></li>
-              <li><a href="#" @click="selectService(3)">Combo Completo</a></li>
-              <li><a href="#" @click="selectService(4)">Sobrancelha</a></li>
+              <li v-for="service in services" :key="service.id">
+                <router-link :to="{ path: '/booking', query: { servico: service.id } }">
+                  {{ service.name }}
+                </router-link>
+              </li>
             </ul>
           </div>
 
@@ -162,11 +151,7 @@
           <div class="copyright">
             <p>&copy; {{ currentYear }} Mãos de Tesoura. Todos os direitos reservados.</p>
           </div>
-          <div class="footer-bottom-links">
-            <a href="#" @click.prevent="openModal('privacy')">Política de Privacidade</a>
-            <a href="#" @click.prevent="openModal('terms')">Termos de Uso</a>
-            <a href="#" @click.prevent="openModal('cookies')">Cookies</a>
-          </div>
+          <router-link to="/privacidade" class="footer-bottom-link">Privacidade</router-link>
         </div>
       </div>
     </div>
@@ -175,12 +160,10 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { useRouter } from 'vue-router'
-import { useBookingStore } from '@/stores/booking'
 import { useNotificationStore } from '@/stores/notification'
+import { GITHUB_URL } from '@/config/links'
+import { services } from '@/data/catalog'
 
-const router = useRouter()
-const bookingStore = useBookingStore()
 const notificationStore = useNotificationStore()
 
 const emailNewsletter = ref('')
@@ -208,63 +191,6 @@ const subscribeNewsletter = async () => {
   } finally {
     isSubscribing.value = false
   }
-}
-
-// Select service and redirect
-const selectService = (serviceId) => {
-  const services = [
-    {
-      id: 1,
-      name: 'Corte de Cabelo',
-      duration: 30,
-      price: 25.0,
-      description: 'Corte de cabelo masculino com finalização.',
-    },
-    {
-      id: 2,
-      name: 'Barba + Bigode',
-      duration: 25,
-      price: 20.0,
-      description: 'Design e cuidados para barba e bigode.',
-    },
-    {
-      id: 3,
-      name: 'Combo Completo',
-      duration: 45,
-      price: 35.0,
-      description: 'Combo completo para um visual harmonioso.',
-    },
-    {
-      id: 4,
-      name: 'Sobrancelha',
-      duration: 15,
-      price: 10.0,
-      description: 'Design de sobrancelha masculina.',
-    },
-  ]
-
-  const service = services.find((s) => s.id === serviceId)
-  if (service) {
-    bookingStore.setService(service)
-    router.push('/booking').then(() => {
-      window.scrollTo(0, 0)
-    })
-  }
-}
-
-// Open modal (placeholder) - apenas para funcionalidades que precisam de backend
-const openModal = (type) => {
-  notificationStore.showWarning(`Função não implementada: ${type}`)
-}
-
-// Show not implemented alert - para funcionalidades que precisam de backend
-const showNotImplemented = () => {
-  notificationStore.showWarning('Função não implementada')
-}
-
-const scrollToTop = () => {
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
 }
 </script>
 
@@ -372,10 +298,6 @@ const scrollToTop = () => {
 
     &.linkedin {
       background: #0077b5;
-    }
-
-    &.instagram {
-      background: linear-gradient(135deg, #e4405f, #c13584);
     }
 
     &.whatsapp {
@@ -554,29 +476,19 @@ const scrollToTop = () => {
     }
   }
 
-  .footer-bottom-links {
-    display: flex;
-    gap: 2rem;
+  .footer-bottom-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 0.5rem;
+    margin: 0 -0.5rem; // o alvo cresce sem sair do alinhamento
+    color: var.$text-on-dark-subtle;
+    text-decoration: none;
+    font-size: 0.9rem;
+    transition: color var.$duration-base var.$ease;
 
-    @media (max-width: 480px) {
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-
-    a {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 24px;
-      color: var.$text-on-dark-subtle;
-      text-decoration: none;
-      font-size: 0.9rem;
-      transition: color var.$duration-base var.$ease;
-      cursor: pointer;
-
-      &:hover {
-        color: var.$secondary;
-      }
+    &:hover {
+      color: var.$secondary;
     }
   }
 }

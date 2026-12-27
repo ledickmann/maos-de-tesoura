@@ -7,9 +7,14 @@
     <h2 class="error-title">{{ title }}</h2>
     <p class="error-message">{{ message }}</p>
     <div class="error-actions">
-      <button v-if="showRetry" class="btn btn--primary error-btn" @click="$emit('retry')">
+      <button
+        v-if="showRetry"
+        type="button"
+        class="btn btn--primary error-btn"
+        @click="$emit('retry')"
+      >
         <i class="fas fa-redo" aria-hidden="true"></i>
-        Tentar Novamente
+        Tentar de novo
       </button>
       <router-link v-if="showBackHome" to="/" class="btn error-btn error-btn--neutral">
         <i class="fas fa-home" aria-hidden="true"></i>

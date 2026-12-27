@@ -1,0 +1,63 @@
+# Testes a cada push nas branches de trabalho e em todo PR.
+# Usa só o banco local, criado do zero aqui dentro. Nenhum segredo.
+name: Testes
+
+on:
+  push:
+    branches: ['feat/**', 'fix/**', 'claude/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+
+      - name: Instalar dependências
+        run: yarn install --frozen-lockfile
+
+      - name: Regras
+        run: yarn test
+
+      - name: Banco local
+        run: npx --yes supabase@3.8.0 start
+
+      - name: Permissões e regras do banco
+        run: yarn test:db
+
+      - name: Concorrência
+        run: yarn test:integration
+
+      - name: Navegador
+        run: yarn playwright install --with-deps chromium
+
+      # O playwright.config.js define as VITE_* locais antes do build
+      - name: Navegação
+        run: yarn test:e2e
+
+      - name: Nenhuma chave secreta no repositório nem no build
+        run: node scripts/procurar-segredos.mjs
+
+      - name: Capturas das falhas
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7

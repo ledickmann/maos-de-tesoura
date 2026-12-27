@@ -8,7 +8,7 @@ Site de uma barbearia com catálogo de serviços, páginas institucionais e agen
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue)](LICENSE.txt)
 ![Status](https://img.shields.io/badge/status-em%20desenvolvimento-yellow)
 
-**Site publicado:** https://ldickmann.github.io/maos-de-tesoura/
+**Site publicado:** https://ledickmann.github.io/maos-de-tesoura/
 
 ## Sumário
 
@@ -60,7 +60,7 @@ Também há notificações (toasts) globais, título da aba por página e newsle
 ### Instalação
 
 ```bash
-git clone https://github.com/ldickmann/maos-de-tesoura.git
+git clone https://github.com/ledickmann/maos-de-tesoura.git
 cd maos-de-tesoura
 yarn install
 yarn dev

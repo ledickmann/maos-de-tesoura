@@ -109,7 +109,7 @@
         </p>
 
         <div class="team-grid">
-          <div v-for="member in teamMembers" :key="member.id" class="team-card">
+          <div v-for="member in professionals" :key="member.id" class="team-card">
             <div class="member-photo">
               <img
                 :src="member.photo"
@@ -187,10 +187,10 @@
             masculino.
           </p>
           <div class="cta-buttons">
-            <button @click="handleBookingAlert" class="btn btn--primary btn--lg cta-btn">
+            <router-link to="/booking" class="btn btn--primary btn--lg cta-btn">
               <i class="fas fa-calendar-plus" aria-hidden="true"></i>
               Agendar Horário
-            </button>
+            </router-link>
             <router-link to="/contato" class="btn btn--outline btn--lg cta-btn">
               <i class="fas fa-map-marker-alt" aria-hidden="true"></i>
               Nos Visite
@@ -203,46 +203,8 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { useNotificationStore } from '@/stores/notification'
+import { professionals } from '@/data/catalog'
 import bannerImage from '@/assets/images/banner-about-img.jpg'
-import cardImage from '@/assets/images/image-1-card.jpg'
-
-const notificationStore = useNotificationStore()
-
-const handleBookingAlert = () => {
-  notificationStore.showInfo('Função Não implementada')
-}
-
-const teamMembers = ref([
-  {
-    id: 1,
-    name: 'João Silva',
-    role: 'Barbeiro Master',
-    photo: cardImage,
-    description:
-      'Fundador da Mãos de Tesoura, com mais de 15 anos de experiência. Especialista em cortes clássicos e modernos.',
-    specialties: ['Cortes Clássicos', 'Barbas Tradicionais', 'Consultoria de Estilo'],
-  },
-  {
-    id: 2,
-    name: 'Pedro Santos',
-    role: 'Barbeiro Sênior',
-    photo: cardImage,
-    description:
-      'Formado pela escola de barbearia tradicional, Pedro é conhecido por sua precisão e atenção aos detalhes.',
-    specialties: ['Cortes Modernos', 'Design de Barba', 'Tratamentos Capilares'],
-  },
-  {
-    id: 3,
-    name: 'Carlos Oliveira',
-    role: 'Barbeiro Especialista',
-    photo: cardImage,
-    description:
-      'Jovem talento com grande paixão pela arte da barbearia. Sempre atualizado com as últimas tendências.',
-    specialties: ['Cortes Jovens', 'Estilos Contemporâneos', 'Sobrancelha Masculina'],
-  },
-])
 </script>
 
 <style scoped lang="scss">

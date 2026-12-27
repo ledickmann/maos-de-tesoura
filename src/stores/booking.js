@@ -1,239 +1,155 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
-import { useNotificationStore } from './notification'
-import { validateBooking } from '@/utils/validation'
+import { computed, ref, shallowRef, watch } from 'vue'
+import { professionals } from '@/data/catalog'
+import { book, BookingError, getFreeSlots } from '@/services/bookingApi'
+import { bookableDays, localDay } from '@/utils/dates'
 
 export const useBookingStore = defineStore('booking', () => {
-  const notificationStore = useNotificationStore()
+  // Escolhas
+  const service = ref(null)
+  const professional = ref(null)
+  const day = ref(null)
+  const startsAt = ref(null)
+  const name = ref('')
 
-  // Estados do agendamento
-  const selectedService = ref(null)
-  const selectedProfessional = ref(null)
-  const selectedDate = ref(null)
-  const selectedTime = ref(null)
+  // Horários livres do serviço e do barbeiro escolhidos
+  const slots = shallowRef([])
+  const loadingSlots = ref(false)
+  const slotsError = shallowRef(null)
+  let lastLoad = 0
 
-  // Dados do cliente
-  const clientName = ref('')
-  const clientPhone = ref('')
-  const clientEmail = ref('')
-  const clientNotes = ref('')
+  const confirming = ref(false)
+  const confirmError = shallowRef(null)
+  let bookingId = null
 
-  // Estados de controle
-  const isLoading = ref(false)
-  const errors = ref({})
+  const availableProfessionals = computed(() =>
+    professionals.filter(({ serviceIds }) => serviceIds.includes(service.value?.id)),
+  )
 
-  // Dados que viriam de uma API (profissionais e horários)
-  const professionals = ref([
-    {
-      id: 1,
-      name: 'João Silva',
-      specialties: [1, 2, 3, 4],
-      photo: '/images/professional-1.jpg',
-      experience: '5 anos',
-      rating: 4.9,
-      available: true,
+  const days = computed(() =>
+    bookableDays().map((value) => ({
+      value,
+      slots: slots.value.filter((slot) => localDay(slot) === value),
+    })),
+  )
+
+  const daySlots = computed(() => days.value.find(({ value }) => value === day.value)?.slots ?? [])
+
+  // Pedido diferente, id diferente. Repetir o mesmo pedido mantém o id, e o banco não duplica.
+  watch(
+    [service, professional, startsAt, name],
+    () => {
+      bookingId = null
+      confirmError.value = null
     },
-    {
-      id: 2,
-      name: 'Pedro Santos',
-      specialties: [1, 3],
-      photo: '/images/professional-2.jpg',
-      experience: '8 anos',
-      rating: 4.8,
-      available: true,
-    },
-    {
-      id: 3,
-      name: 'Carlos Oliveira',
-      specialties: [1, 2, 3, 4],
-      photo: '/images/professional-3.jpg',
-      experience: '3 anos',
-      rating: 4.7,
-      available: true,
-    },
-  ])
+    { flush: 'sync' },
+  )
 
-  const availableTimes = ref([
-    '09:00',
-    '09:30',
-    '10:00',
-    '10:30',
-    '11:00',
-    '11:30',
-    '14:00',
-    '14:30',
-    '15:00',
-    '15:30',
-    '16:00',
-    '16:30',
-    '17:00',
-    '17:30',
-  ])
+  const loadSlots = async () => {
+    // A resposta de uma escolha antiga pode chegar depois da nova: só vale a última
+    const load = ++lastLoad
+    slotsError.value = null
+    loadingSlots.value = Boolean(professional.value)
+    if (!professional.value) return
 
-  // Computadas
-  const bookingData = computed(() => ({
-    service: selectedService.value,
-    professional: selectedProfessional.value,
-    date: selectedDate.value,
-    time: selectedTime.value,
-    client: {
-      name: clientName.value,
-      phone: clientPhone.value,
-      email: clientEmail.value,
-      notes: clientNotes.value,
-    },
-  }))
-
-  const availableProfessionals = computed(() => {
-    if (!selectedService.value) return professionals.value
-    return professionals.value.filter((p) => p.specialties.includes(selectedService.value.id))
-  })
-
-  // Função para obter profissionais disponíveis para um serviço específico
-  const getAvailableProfessionals = (serviceId) => {
-    if (!serviceId) return professionals.value
-    return professionals.value.filter((p) => p.specialties.includes(serviceId))
-  }
-
-  // Função para obter horários disponíveis para um profissional em uma data
-  const getAvailableSlots = (professionalId, date) => {
-    if (!professionalId || !date) return availableTimes.value
-
-    // Aqui você poderia implementar lógica para filtrar horários ocupados
-    // Por enquanto retorna todos os horários disponíveis
-    return availableTimes.value
-  }
-
-  // Função para verificar se um horário está disponível
-  const isTimeSlotAvailable = (professionalId, date, time) => {
-    // Implementar lógica de verificação de disponibilidade
-    // Por enquanto sempre retorna true
-    return true
-  }
-
-  // Função para obter profissional por ID
-  const getProfessionalById = (id) => {
-    return professionals.value.find((p) => p.id === id)
-  }
-
-  // Função para validar se todas as seleções estão completas
-  const isBookingComplete = computed(() => {
-    return !!(
-      selectedService.value &&
-      selectedProfessional.value &&
-      selectedDate.value &&
-      selectedTime.value &&
-      clientName.value &&
-      clientPhone.value
-    )
-  })
-
-  // Função para obter resumo do agendamento
-  const getBookingSummary = computed(() => {
-    if (!isBookingComplete.value) return null
-
-    return {
-      service: selectedService.value?.name,
-      professional: selectedProfessional.value?.name,
-      date: new Date(selectedDate.value).toLocaleDateString('pt-BR'),
-      time: selectedTime.value,
-      duration: selectedService.value?.duration,
-      price: selectedService.value?.price,
-      client: {
-        name: clientName.value,
-        phone: clientPhone.value,
-        email: clientEmail.value,
-      },
-    }
-  })
-
-  // Actions
-  function setService(service) {
-    selectedService.value = service
-    if (
-      selectedProfessional.value &&
-      !selectedProfessional.value.specialties.includes(service.id)
-    ) {
-      selectedProfessional.value = null
-    }
-  }
-
-  function setProfessional(professional) {
-    selectedProfessional.value = professional
-  }
-
-  function setDate(date) {
-    selectedDate.value = date
-    selectedTime.value = null // Reseta a hora quando a data muda
-  }
-
-  function setTime(time) {
-    selectedTime.value = time
-  }
-
-  function resetBooking() {
-    selectedService.value = null
-    selectedProfessional.value = null
-    selectedDate.value = null
-    selectedTime.value = null
-    clientName.value = ''
-    clientPhone.value = ''
-    clientEmail.value = ''
-    clientNotes.value = ''
-    errors.value = {}
-  }
-
-  async function submitBooking() {
-    errors.value = {}
-    const result = validateBooking(bookingData.value)
-    if (!result.isValid) {
-      errors.value = result.errors
-      notificationStore.showError('Por favor, corrija os erros no formulário.')
-      return false
-    }
-
-    isLoading.value = true
     try {
-      // Simula chamada à API
-      await new Promise((resolve) => setTimeout(resolve, 2000))
-      notificationStore.showSuccess('Agendamento confirmado com sucesso!')
-      resetBooking()
-      return true
-    } catch (e) {
-      notificationStore.showError('Falha ao realizar o agendamento. Tente novamente.')
-      console.error(e)
-      return false
+      const freeSlots = await getFreeSlots(service.value.id, professional.value.id)
+      if (load !== lastLoad) return
+      slots.value = freeSlots
+      if (daySlots.value.length === 0) {
+        day.value = days.value.find((option) => option.slots.length > 0)?.value ?? null
+      }
+      if (!freeSlots.includes(startsAt.value)) startsAt.value = null
+    } catch (error) {
+      if (load !== lastLoad) return
+      slotsError.value = error
+    }
+    loadingSlots.value = false
+  }
+
+  const selectService = (option) => {
+    if (option.id === service.value?.id) return
+    service.value = option
+    if (!professional.value?.serviceIds.includes(option.id)) professional.value = null
+    startsAt.value = null
+    loadSlots()
+  }
+
+  const selectProfessional = (option) => {
+    if (option.id === professional.value?.id) return
+    professional.value = option
+    startsAt.value = null
+    loadSlots()
+  }
+
+  const selectDay = (value) => {
+    if (value === day.value) return
+    day.value = value
+    startsAt.value = null
+  }
+
+  const reset = () => {
+    service.value = null
+    professional.value = null
+    day.value = null
+    startsAt.value = null
+    name.value = ''
+    loadSlots()
+  }
+
+  // As escolhas só são limpas depois que a confirmação abre: se ela não abrir,
+  // dá para repetir o mesmo pedido.
+  const confirm = async (openConfirmation) => {
+    if (confirming.value) return
+    confirming.value = true
+    confirmError.value = null
+    bookingId ??= crypto.randomUUID()
+    const id = bookingId
+
+    try {
+      try {
+        await book({
+          id,
+          serviceId: service.value.id,
+          professionalId: professional.value.id,
+          startsAt: startsAt.value,
+          name: name.value,
+        })
+      } catch (error) {
+        if (error.code !== 'ID_REUSED') throw error
+      }
+      await openConfirmation(id)
+      reset()
+    } catch (error) {
+      const slotGone = error.code === 'SLOT_TAKEN' || error.code === 'INVALID_SLOT'
+      if (slotGone) {
+        startsAt.value = null
+        loadSlots()
+      }
+      confirmError.value =
+        error instanceof BookingError ? error : new BookingError('OFFLINE', error)
     } finally {
-      isLoading.value = false
+      confirming.value = false
     }
   }
 
   return {
-    selectedService,
-    selectedProfessional,
-    selectedDate,
-    selectedTime,
-    clientName,
-    clientPhone,
-    clientEmail,
-    clientNotes,
-    isLoading,
-    errors,
-    professionals,
-    availableTimes,
-    bookingData,
+    service,
+    professional,
+    day,
+    startsAt,
+    name,
+    loadingSlots,
+    slotsError,
+    confirming,
+    confirmError,
     availableProfessionals,
-    getAvailableProfessionals,
-    getAvailableSlots,
-    isTimeSlotAvailable,
-    getProfessionalById,
-    isBookingComplete,
-    getBookingSummary,
-    setService,
-    setProfessional,
-    setDate,
-    setTime,
-    resetBooking,
-    submitBooking,
+    days,
+    daySlots,
+    loadSlots,
+    selectService,
+    selectProfessional,
+    selectDay,
+    confirm,
   }
 })

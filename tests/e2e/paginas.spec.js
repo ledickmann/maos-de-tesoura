@@ -1,0 +1,229 @@
+import { expect, test } from '@playwright/test'
+import { blockCdn } from './apoio.js'
+
+// Os botões de agendar do conteúdo de cada página e o serviço que cada um leva
+const bookingButtons = {
+  '': [
+    { name: 'Agende um Horário' },
+    { name: 'Agendar', service: 1 },
+    { name: 'Agendar', service: 2 },
+    { name: 'Agendar', service: 3 },
+    { name: 'Agendar Horário' },
+  ],
+  servicos: [
+    { name: 'Agendar Agora', service: 1 },
+    { name: 'Agendar Agora', service: 2 },
+    { name: 'Agendar Agora', service: 3 },
+    { name: 'Agendar Agora', service: 4 },
+    { name: 'Ver Horários Disponíveis' },
+  ],
+  about: [{ name: 'Agendar Horário' }],
+}
+
+const footerServices = ['Corte Masculino', 'Barba', 'Corte + Barba', 'Sobrancelha']
+
+const pages = [
+  { path: '', title: 'Mãos de Tesoura', heading: 'Referência' },
+  { path: 'servicos', title: 'Serviços | Mãos de Tesoura', heading: 'Nossos Serviços' },
+  { path: 'about', title: 'Sobre | Mãos de Tesoura', heading: 'Nossa História' },
+  { path: 'contato', title: 'Contato | Mãos de Tesoura', heading: 'Entre em Contato' },
+  { path: 'privacidade', title: 'Privacidade | Mãos de Tesoura', heading: 'Privacidade' },
+]
+
+const bookingUrl = (service) =>
+  new RegExp(`/maos-de-tesoura/booking${service ? `\\?servico=${service}` : ''}$`)
+
+const scrollY = (page) => page.evaluate(() => Math.round(window.scrollY))
+
+const scrollTo = async (page, top) => {
+  await page.evaluate((y) => window.scrollTo(0, y), top)
+  await expect.poll(() => scrollY(page)).toBe(top)
+}
+
+test.beforeEach(({ page }) => blockCdn(page))
+
+test.describe('botões de agendar', () => {
+  for (const [path, buttons] of Object.entries(bookingButtons)) {
+    test(`conteúdo de /${path}`, async ({ page }) => {
+      await page.goto(path)
+      const links = page.locator('main a[href*="/booking"]')
+      await expect(links).toHaveCount(buttons.length)
+
+      for (const [index, { name, service }] of buttons.entries()) {
+        await expect(links.nth(index)).toHaveText(name)
+        await links.nth(index).click()
+        await expect(page).toHaveURL(bookingUrl(service))
+        await page.goBack()
+        await expect(links).toHaveCount(buttons.length)
+      }
+    })
+  }
+
+  for (const { path } of pages) {
+    test(`cabeçalho e rodapé de /${path}`, async ({ page, isMobile }) => {
+      await page.goto(path)
+      if (isMobile) await page.getByRole('button', { name: 'Abrir menu' }).click()
+      await page.getByRole('banner').getByRole('link', { name: 'Agendar Horário' }).click()
+      await expect(page).toHaveURL(bookingUrl())
+      await page.goBack()
+
+      const footer = page.getByRole('contentinfo')
+      await expect(footer.locator('a[href*="servico="]')).toHaveText(footerServices)
+      for (const [index, name] of footerServices.entries()) {
+        await footer.getByRole('link', { name, exact: true }).click()
+        await expect(page).toHaveURL(bookingUrl(index + 1))
+        await page.goBack()
+        await expect(page).toHaveTitle(pages.find((item) => item.path === path).title)
+      }
+      await footer.getByRole('link', { name: 'Agendamento' }).click()
+      await expect(page).toHaveURL(bookingUrl())
+    })
+  }
+
+  test('o card da Home não é clicável, só o botão', async ({ page }) => {
+    await page.goto('')
+    await page.getByRole('heading', { name: 'Corte Masculino' }).click()
+    await expect(page).toHaveURL(/\/maos-de-tesoura\/$/)
+
+    await page.locator('main a[href$="servico=1"]').click()
+    await expect(page).toHaveURL(bookingUrl(1))
+    await expect(page.locator('.notification')).toHaveCount(0)
+  })
+})
+
+test.describe('rolagem', () => {
+  test('vai ao topo ao navegar e volta à posição no voltar', async ({ page }) => {
+    await page.goto('')
+    const link = page.locator('main a[href$="/about"]').last()
+    await link.scrollIntoViewIfNeeded()
+    const position = await scrollY(page)
+    expect(position).toBeGreaterThan(1000)
+    await link.click()
+    await expect(page.getByRole('heading', { name: 'Nossa História' })).toBeVisible()
+    await expect.poll(() => scrollY(page)).toBe(0)
+
+    await page.goBack()
+    await expect.poll(() => scrollY(page)).toBe(position)
+
+    await page.getByRole('contentinfo').getByRole('link', { name: 'Contato' }).click()
+    await expect(page.getByRole('heading', { name: 'Entre em Contato' })).toBeVisible()
+    await expect.poll(() => scrollY(page)).toBe(0)
+  })
+
+  test('na Home, tocar no logo ou em Home leva ao topo', async ({ page, isMobile }) => {
+    await page.goto('')
+    const header = page.getByRole('banner')
+
+    await scrollTo(page, 1500)
+    await header.getByRole('link', { name: 'Mãos de Tesoura' }).click()
+    await expect.poll(() => scrollY(page)).toBe(0)
+
+    await scrollTo(page, 1500)
+    if (isMobile) await header.getByRole('button', { name: 'Abrir menu' }).click()
+    await header.getByRole('link', { name: 'Home' }).click()
+    await expect.poll(() => scrollY(page)).toBe(0)
+    if (isMobile) await expect(header.getByRole('button', { name: 'Abrir menu' })).toBeVisible()
+
+    await scrollTo(page, 1500)
+    await page.getByRole('contentinfo').getByRole('link', { name: 'Home' }).click()
+    await expect.poll(() => scrollY(page)).toBe(0)
+  })
+
+  test('com menos movimento, sobe sem animar', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('')
+    await scrollTo(page, 1500)
+    // Sem animação, a posição já é 0 dois quadros depois do toque
+    const position = await page.evaluate(async () => {
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+      document.querySelector('header a').click()
+      await frame()
+      await frame()
+      return window.scrollY
+    })
+    expect(position).toBe(0)
+  })
+})
+
+test.describe('recarregar', () => {
+  for (const { path, title, heading } of pages) {
+    test(`/${path}`, async ({ page }) => {
+      await page.goto(path)
+      const response = await page.reload()
+      expect(response.status()).toBe(200)
+      await expect(page).toHaveTitle(title)
+      await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
+    })
+  }
+
+  // As telas do agendamento têm testes próprios: aqui basta a rota certa abrir
+  test('/booking e a confirmação', async ({ page }) => {
+    await page.goto('booking?servico=1')
+    expect((await page.reload()).status()).toBe(200)
+    await expect(page).toHaveTitle('Agendamento | Mãos de Tesoura')
+    await expect(page.locator('a[href$="#"]')).toHaveCount(0)
+
+    await page.goto('booking/confirmacao/00000000-0000-4000-8000-000000000000')
+    await page.reload()
+    await expect(page).toHaveTitle('Seu horário | Mãos de Tesoura')
+  })
+
+  test('rota que não existe mostra a página 404', async ({ page }) => {
+    await page.goto('rota-que-nao-existe')
+    expect((await page.reload()).status()).toBe(404)
+    await expect(page.getByRole('heading', { name: 'Página não encontrada' })).toBeVisible()
+    await page.getByRole('link', { name: 'Voltar para Home' }).click()
+    await expect(page).toHaveURL(/\/maos-de-tesoura\/$/)
+  })
+})
+
+test.describe('nada sem função', () => {
+  for (const path of [...pages.map((item) => item.path), 'rota-que-nao-existe']) {
+    test(`/${path}`, async ({ page }) => {
+      await page.goto(path)
+      await expect(page.locator('main h1')).toBeAttached()
+      await expect(page.locator('a[href$="#"], a:not([href])')).toHaveCount(0)
+
+      // Toca em cada botão da página: nenhum pode dizer que não funciona
+      const buttons = page.locator('main button:enabled, footer button:enabled')
+      for (const button of await buttons.all()) {
+        if (await button.isEnabled()) await button.click()
+        await expect(page.locator('body')).not.toContainText(/não implementada/i)
+      }
+    })
+  }
+
+  test('serviços abrem e fecham os detalhes', async ({ page }) => {
+    await page.goto('servicos')
+    const [first] = await page.getByRole('button', { name: 'Ver Detalhes' }).all()
+    await first.click()
+    await expect(page.getByText('Orientações de cuidado')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Ver Detalhes' })).toHaveCount(3)
+    await page.getByRole('button', { name: 'Ver Menos' }).click()
+    await expect(page.getByText('Orientações de cuidado')).toHaveCount(0)
+  })
+})
+
+test('privacidade abre pelo rodapé e leva às issues do projeto', async ({ page }) => {
+  await page.goto('contato')
+  const footer = page.getByRole('contentinfo')
+  await expect(footer.getByRole('link', { name: 'Instagram' })).toHaveCount(0)
+  await expect(page.getByText('Street View')).toHaveCount(0)
+
+  await footer.getByRole('link', { name: 'Privacidade' }).click()
+  await expect(page).toHaveURL(/\/privacidade$/)
+  await expect(page.getByRole('link', { name: 'Pedir pelo GitHub' })).toHaveAttribute(
+    'href',
+    'https://github.com/ledickmann/maos-de-tesoura/issues',
+  )
+})
+
+test('todo link do GitHub leva ao usuário certo', async ({ page }) => {
+  await page.goto('contato')
+  // Contato, rodapé e assinatura
+  const links = page.locator('a[href*="github.com"]')
+  await expect(links).toHaveCount(3)
+  for (const link of await links.all()) {
+    await expect(link).toHaveAttribute('href', 'https://github.com/ledickmann')
+  }
+})

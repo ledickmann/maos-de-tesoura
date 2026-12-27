@@ -19,7 +19,7 @@ defineProps({
   <div class="ldk-traco" :data-tom="tom">
     <a
       class="ldk-traco__l"
-      href="https://github.com/ldickmann"
+      href="https://github.com/ledickmann"
       target="_blank"
       rel="noopener nofollow"
     >
