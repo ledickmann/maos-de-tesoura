@@ -98,7 +98,7 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 
 Como funciona:
 
-- **O visitante entra com uma sessão anônima**, sem e-mail nem senha, criada só ao confirmar um horário.
+- **O visitante entra com uma sessão anônima**, sem e-mail nem senha, criada só ao confirmar um horário ou abrir a agenda do barbeiro.
 - **O site não grava direto em tabela nenhuma.** Tudo passa por funções que validam nome, serviço, horário de funcionamento, antecedência e o limite de 2 horários por pessoa.
 - **Cancelar e remarcar só com 2 horas ou mais.** Quem confere é o banco, e não só a tela.
 - **Horário em dobro é impedido pelo próprio banco**, com uma restrição de exclusão.
@@ -165,7 +165,7 @@ Para conferir a formatação sem alterar arquivos: `npx prettier --check src/`.
     ├── components/
     │   ├── layouts/           # HeaderFloating e FooterComponent
     │   └── *.vue              # banner, toasts, spinner, mensagem de erro, resumo do horário e assinatura
-    ├── config/links.js        # endereços do autor
+    ├── config/links.js        # endereços do autor e SYNAPSE_LIVE, que liga o convite para o Synapse
     ├── data/catalog.js        # serviços, equipe e números: a fonte única do site
     ├── services/bookingApi.js # único arquivo que fala com o Supabase
     ├── stores/                # booking, content e notification (Pinia)

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { PROJECT_URL, SYNAPSE_LIVE } from '../../src/config/links.js'
 import { blockCdn, deleteVisitors, trackVisitors } from './apoio.js'
 
 // Os botões de agendar do conteúdo de cada página e o serviço que cada um leva
@@ -48,8 +49,13 @@ const waitForAgenda = async (page, path) => {
 }
 
 const scrollTo = async (page, top) => {
-  await page.evaluate((y) => window.scrollTo(0, y), top)
-  await expect.poll(() => scrollY(page)).toBe(top)
+  // Numa máquina lenta, a página pode ainda estar sendo montada e não ter essa altura
+  await expect
+    .poll(async () => {
+      await page.evaluate((y) => window.scrollTo(0, y), top)
+      return scrollY(page)
+    })
+    .toBe(top)
 }
 
 let visitors
@@ -230,6 +236,65 @@ test.describe('nada sem função', () => {
   })
 })
 
+test.describe('quando o arquivo da próxima tela não vem', () => {
+  const failure = (page) =>
+    page.locator('.notification').filter({ hasText: 'Não deu para abrir a página.' })
+
+  test('site publicado de novo com a aba aberta: o toque abre a tela mesmo assim', async ({
+    page,
+  }) => {
+    await page.goto('')
+    // O arquivo antigo não existe mais; aberto por inteiro, o site traz os novos
+    let reopened = false
+    page.on('request', (request) => (reopened ||= request.isNavigationRequest()))
+    await page.route('**/assets/BookingView-*', (route) =>
+      reopened ? route.continue() : route.fulfill({ status: 404, body: '' }),
+    )
+    await page.getByRole('main').getByRole('link', { name: 'Agende um Horário' }).click()
+    await expect(page).toHaveURL(bookingUrl())
+    await expect(page.getByRole('heading', { name: '1. Escolha o Serviço' })).toBeVisible()
+    expect(reopened).toBe(true)
+  })
+
+  test('sem internet, avisa e fica onde está; com ela de volta, o toque funciona', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('')
+    const button = page.getByRole('main').getByRole('link', { name: 'Agende um Horário' })
+    // Depois de cada toque sem resposta, o site confere se a internet voltou
+    let checks = 0
+    page.on('requestfailed', (request) => {
+      if (request.url().endsWith('/maos-de-tesoura/')) checks += 1
+    })
+    await context.setOffline(true)
+    await button.click()
+    await expect(failure(page)).toBeVisible()
+    await button.click()
+    await expect.poll(() => checks).toBe(2)
+    await expect(failure(page)).toHaveCount(1)
+    await expect(page).toHaveURL(/\/maos-de-tesoura\/$/)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+
+    await context.setOffline(false)
+    await button.click()
+    await expect(page).toHaveURL(bookingUrl())
+    await expect(page.getByRole('heading', { name: '1. Escolha o Serviço' })).toBeVisible()
+  })
+
+  test('se nem abrindo por inteiro vier, avisa uma vez, sem recarregar sem parar', async ({
+    page,
+  }) => {
+    let openings = 0
+    page.on('request', (request) => (openings += request.isNavigationRequest() ? 1 : 0))
+    await page.route('**/assets/AboutView-*', (route) => route.fulfill({ status: 404, body: '' }))
+    await page.goto('about')
+    await expect(failure(page)).toBeVisible()
+    await expect(page.getByRole('contentinfo')).toBeVisible()
+    expect(openings).toBe(1)
+  })
+})
+
 test('privacidade abre pelo rodapé e leva às issues do projeto', async ({ page }) => {
   await page.goto('contato')
   const footer = page.getByRole('contentinfo')
@@ -254,10 +319,15 @@ test('privacidade abre pelo rodapé e leva às issues do projeto', async ({ page
 
 test('todo link do GitHub leva ao usuário certo', async ({ page }) => {
   await page.goto('contato')
-  // Contato, rodapé e assinatura
-  const links = page.locator('a[href*="github.com"]')
-  await expect(links).toHaveCount(3)
-  for (const link of await links.all()) {
-    await expect(link).toHaveAttribute('href', 'https://github.com/ledickmann')
-  }
+  // Contato, ícone do rodapé e assinatura; com o Synapse fora do ar, também o convite do rodapé
+  await expect
+    .poll(() =>
+      page.locator('a[href*="github.com"]').evaluateAll((links) => links.map(({ href }) => href)),
+    )
+    .toEqual([
+      'https://github.com/ledickmann',
+      'https://github.com/ledickmann',
+      ...(SYNAPSE_LIVE ? [] : [PROJECT_URL]),
+      'https://github.com/ledickmann',
+    ])
 })

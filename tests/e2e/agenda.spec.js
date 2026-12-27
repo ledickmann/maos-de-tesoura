@@ -53,7 +53,7 @@ const barber = (page, name) =>
   page.getByRole('group', { name: 'Barbeiro' }).getByRole('button', { name })
 const previous = (page) => page.getByRole('button', { name: 'Dia anterior' })
 const next = (page) => page.getByRole('button', { name: 'Próximo dia' })
-const rows = (page) => page.getByRole('main').getByRole('listitem')
+const rows = (page) => page.locator('.day-rows').getByRole('listitem')
 const examples = (page) => rows(page).filter({ hasText: 'Exemplo' })
 const rowButtons = (page) => rows(page).getByRole('button')
 const own = (page) => rows(page).filter({ hasText: 'Você marcou este' })
@@ -439,7 +439,7 @@ test('a 320 px, com o maior nome possível, nada estoura para o lado', async ({ 
   await page.goto(`agenda?dia=${day}`)
   await expect(own(page)).toContainText('W · Corte + Barba')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
-  const list = await page.getByRole('main').getByRole('list').boundingBox()
+  const list = await page.locator('.day-rows').boundingBox()
   for (const item of [...(await rows(page).all()), ...(await rowButtons(page).all())]) {
     const { x, width } = await item.boundingBox()
     expect(x + width).toBeLessThanOrEqual(list.x + list.width)

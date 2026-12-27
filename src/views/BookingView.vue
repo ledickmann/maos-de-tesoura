@@ -118,9 +118,7 @@
         <template v-else>
           <div v-if="failure" class="form-notice" role="alert">
             <p>{{ failure.message }}</p>
-            <router-link to="/meus-horarios" class="limit-link">
-              Cancelar em Meus horários
-            </router-link>
+            <router-link to="/meus-horarios" class="limit-link"> Ver meus horários </router-link>
           </div>
           <button
             type="submit"

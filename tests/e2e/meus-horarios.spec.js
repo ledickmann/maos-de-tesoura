@@ -346,7 +346,7 @@ test('o limite traz a esta tela e, com um cancelado, a mesma escolha é marcada'
   await bookOne(page)
   const time = await reachLastStep(page, 'Terceira')
   await confirmButton(page).click()
-  await page.getByRole('alert').getByRole('link', { name: 'Cancelar em Meus horários' }).click()
+  await page.getByRole('alert').getByRole('link', { name: 'Ver meus horários' }).click()
   await expect(page).toHaveURL(/\/meus-horarios$/)
   await button(cards(page).nth(1), /^Cancelar/).click()
   await button(page, 'Cancelar horário').click()
