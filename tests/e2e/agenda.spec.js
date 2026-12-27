@@ -78,11 +78,11 @@ const expectExamples = async (page, professional, day) => {
     .toEqual(expected)
 }
 
-// Marca o último horário do dia, que nasce fora da tela na agenda
-const bookLastTime = async (page, name) => {
+// O último horário do dia nasce fora da tela na agenda
+const bookTime = async (page, name, choose) => {
   await page.goto('booking?servico=1')
   await chooseProfessional(page, ownBarber().name)
-  const button = timeButtons(page).last()
+  const button = choose(timeButtons(page))
   const time = (await button.innerText()).trim()
   await button.click()
   await nameField(page).fill(name)
@@ -90,6 +90,9 @@ const bookLastTime = async (page, name) => {
   await expect(success(page)).toBeVisible()
   return time
 }
+
+const bookLastTime = (page, name) => bookTime(page, name, (buttons) => buttons.last())
+const bookFirstTime = (page, name) => bookTime(page, name, (buttons) => buttons.first())
 
 const openAsBarber = (page) => page.getByRole('link', { name: 'Ver como o barbeiro recebe' })
 
@@ -120,7 +123,9 @@ test('da confirmação à agenda em um toque, com o próprio horário à vista',
     `select starts_at from public.bookings where visitor_id = '${visitors[0]}';`,
   )[0]
   const day = localDay(startsAt)
-  await expect(page).toHaveURL(new RegExp(`/agenda\\?barbeiro=${ownBarber().id}&dia=${day}$`))
+  await expect(page).toHaveURL(
+    new RegExp(`/agenda\\?barbeiro=${ownBarber().id}&dia=${day}&horario=[0-9a-f-]{36}$`),
+  )
   await expectChoice(page, ownBarber().name.split(' ')[0], day)
 
   await page.reload()
@@ -129,6 +134,42 @@ test('da confirmação à agenda em um toque, com o próprio horário à vista',
 
   await page.goBack()
   await expect(success(page)).toBeVisible()
+})
+
+test('com dois horários no mesmo dia, a tela vai ao que acabou de ser marcado', async ({
+  page,
+}) => {
+  await bookFirstTime(page, 'Ana')
+  const time = await bookLastTime(page, 'Ana')
+  await openAsBarber(page).click()
+  await expect(own(page)).toHaveCount(2)
+  await expect(own(page).last()).toContainText(time)
+  await expect(own(page).last()).toBeInViewport({ ratio: 1 })
+})
+
+test('o link do rodapé, dentro da agenda, também leva ao próprio horário', async ({ page }) => {
+  // Sem query, a agenda abre em João, e quem marca com ele é o projeto celular
+  test.skip(ownBarber().id !== 1, 'só vale para quem marcou com João')
+  await bookLastTime(page, 'Ana')
+  // A resposta chega no meio do que seria uma rolagem animada até o topo
+  await page.route(AGENDA, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    await route.continue()
+  })
+  const [, otherDay] = openPair()
+  await page.goto(`agenda?barbeiro=2&dia=${otherDay}`)
+  await expect(rows(page).first()).toBeVisible()
+  await page.getByRole('link', { name: 'Lado do barbeiro (demonstração)' }).click()
+  await expect(own(page)).toBeInViewport({ ratio: 1 })
+})
+
+test('a confirmação de um horário que já passou não oferece a agenda', async ({ page }) => {
+  await bookFirstTime(page, 'Ana')
+  await expect(openAsBarber(page)).toBeVisible()
+  await page.clock.setFixedTime(new Date(`${addDays(lastDay(), 1)}T15:00:00Z`))
+  await page.reload()
+  await expect(success(page)).toBeVisible()
+  await expect(openAsBarber(page)).toHaveCount(0)
 })
 
 test('outro visitante vê só "Reservado", e a resposta não traz mais nada', async ({

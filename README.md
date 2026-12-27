@@ -40,6 +40,7 @@ Site de demonstração de uma barbearia fictícia, com catálogo de serviços, p
 | `/contato`                 | Contato     | Formulário validado, informações de contato, localização e perguntas frequentes            |
 | `/booking`                 | Agendamento | Quatro etapas: serviço, barbeiro, dia e hora, nome. `?servico=<id>` já abre com um marcado |
 | `/booking/confirmacao/:id` | Confirmação | O horário marcado, lido do banco; continua lá depois de recarregar                         |
+| `/agenda`                  | Agenda      | O dia de cada barbeiro, visto por quem atende. `?barbeiro=<id>&dia=<aaaa-mm-dd>`           |
 | `/privacidade`             | Privacidade | O que fica guardado, por quanto tempo, quem vê e como pedir para apagar                    |
 | qualquer outra             | 404         | Página de rota inexistente                                                                 |
 
@@ -100,13 +101,15 @@ Como funciona:
 - **O site não grava direto em tabela nenhuma.** Tudo passa por funções que validam nome, serviço, horário de funcionamento, antecedência e o limite de 2 horários por pessoa.
 - **Horário em dobro é impedido pelo próprio banco**, com uma restrição de exclusão.
 - **Cada visitante lê só o que é seu** (RLS). O que ele criou é apagado 7 dias depois, por uma tarefa de hora em hora.
+- **Na agenda do barbeiro, o horário de outro visitante sai só como "Reservado"**, sem nome, serviço nem id.
+- **Os horários de exemplo se recompõem sozinhos**, de hora em hora, em `private.seed_examples()`.
 - **O catálogo exibido fica em `src/data/catalog.js`.** O banco repete só o mínimo para validar, e um teste compara os dois.
 
 As migrações ficam em `supabase/migrations/` e só acrescentam: nunca edite uma que já foi aplicada.
 
 ### Se a agenda sair do ar
 
-O plano gratuito do Supabase pausa projetos com pouco uso. O workflow [`Manter acordado`](.github/workflows/manter-acordado.yml) consulta o banco 4 vezes por dia, o que normalmente basta, e falha se ele não responder, se a limpeza parar ou se sobrarem menos de 10% dos horários.
+O plano gratuito do Supabase pausa projetos com pouco uso. O workflow [`Manter acordado`](.github/workflows/manter-acordado.yml) consulta o banco 4 vezes por dia, o que normalmente basta, e falha se ele não responder, se a limpeza parar, se a agenda ficar sem exemplos ou se sobrarem menos de 10% dos horários.
 
 - **Projeto pausado:** no painel do Supabase, abra o projeto e clique em **Resume project** (possível até 1 ano depois da pausa).
 - **Consulta desligada:** o GitHub desliga tarefas agendadas após 60 dias sem atividade no repositório. Em **Actions → Manter acordado**, clique em **Enable workflow**.

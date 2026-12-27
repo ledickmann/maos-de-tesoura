@@ -11,7 +11,7 @@
         :starts-at="booking.startsAt"
         :name="booking.name"
       />
-      <router-link :to="agendaLink" class="btn btn--primary btn--lg agenda-link">
+      <router-link v-if="agendaLink" :to="agendaLink" class="btn btn--primary btn--lg agenda-link">
         Ver como o barbeiro recebe
       </router-link>
     </template>
@@ -35,7 +35,7 @@ import ErrorMessage from '@/components/ErrorMessage.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import { getProfessional, getService } from '@/data/catalog'
 import { getBooking } from '@/services/bookingApi'
-import { localDay } from '@/utils/dates'
+import { bookableDays, localDay } from '@/utils/dates'
 
 const route = useRoute()
 
@@ -52,10 +52,13 @@ const subtitle = computed(() =>
   booking.value ? 'Demonstração: não há atendimento de verdade' : '',
 )
 
-const agendaLink = computed(() => ({
-  name: 'agenda',
-  query: { barbeiro: booking.value.professionalId, dia: localDay(booking.value.startsAt) },
-}))
+// A agenda vai de hoje em diante: um horário que já passou não está mais nela
+const agendaLink = computed(() => {
+  const { id, professionalId, startsAt } = booking.value
+  const day = localDay(startsAt)
+  if (!bookableDays().includes(day)) return null
+  return { name: 'agenda', query: { barbeiro: professionalId, dia: day, horario: id } }
+})
 
 const load = async () => {
   const { id } = route.params

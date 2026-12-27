@@ -64,7 +64,9 @@ const router = createRouter({
     if (to.name === 'agenda' && from.name === 'agenda' && to.query.dia) return false
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const behavior = to.path === from.path && !reduceMotion ? 'smooth' : 'auto'
+    // A agenda rola sozinha até o horário da pessoa: uma animação no meio atrapalharia a conta
+    const smooth = to.path === from.path && to.name !== 'agenda' && !reduceMotion
+    const behavior = smooth ? 'smooth' : 'auto'
     // 100px: o destino não fica escondido atrás do header fixo
     if (to.hash) return { el: to.hash, top: 100, behavior }
     return { top: 0, behavior }

@@ -115,10 +115,12 @@ const openDay = (day) => {
   if (day) open(choice.value.professional.id, day)
 }
 
-// Leva a tela ao próprio horário ou ao aviso, mas só se ele não estiver à vista
+// Leva a tela ao próprio horário ou ao aviso, mas só se ele não estiver à vista.
+// Com dois no mesmo dia, vale o que veio da confirmação (?horario=).
 const reveal = async () => {
   await nextTick()
-  const own = rowItems.value?.find(({ $props }) => $props.row.kind === 'own')
+  const ownRows = rowItems.value?.filter(({ $props }) => $props.row.kind === 'own') ?? []
+  const own = ownRows.find(({ $props }) => $props.row.id === route.query.horario) ?? ownRows[0]
   const target = own?.$el ?? notice.value
   if (!target) return
 

@@ -63,6 +63,27 @@ Branch `feat/evolucao-2-conteudo`. Sem mudança no banco.
 - tocar no espaço vazio do cabeçalho não fechava o menu;
 - com o celular deitado, "Agendar Horário" ficava fora da tela, sem rolagem (já era assim antes da fase).
 
+## Fase 3: agenda do barbeiro
+
+Branch `feat/evolucao-3-agenda`. Migração no projeto real: `20261227093720_agenda`.
+
+| Pronto quando | Estado | Prova |
+|---|---|---|
+| Da confirmação à agenda em um toque, com o próprio horário visível a 390 px | passou | `yarn test:e2e` (`agenda.spec.js`), inclusive com dois horários no mesmo dia; refeito no projeto real: [390 px](capturas/fase-3-agenda-390.png), [1440 px](capturas/fase-3-agenda-1440.png) (esta, do banco local) |
+| O segundo visitante vê só "Reservado", e a resposta não traz nome, serviço nem id | passou | `yarn test:integration` e `yarn test:e2e`; por fora, o corpo recebido tem só `kind`, `starts_at` e `ends_at` |
+| Exemplos iguais aos da tabela, em dia par, ímpar e sábado | passou | `yarn test:db`; o conferente transcreveu a tabela à parte e comparou com o banco e com a tela: 0 diferenças |
+| Agenda com conteúdo às 21h de segunda e no domingo | passou | `yarn test:db` e `yarn test:e2e` |
+| Gerar duas vezes não duplica | passou | `yarn test:db`; por fora, 81 linhas com a mesma soma MD5 antes e depois |
+
+**No fim da fase, tudo de novo:** `yarn test` 89 de 89; `yarn test:db` 228 asserções, `PASS`; `yarn test:integration` 19 de 19; `yarn test:e2e` 172 passaram e 8 não se aplicam (7 do menu do celular a 1440 px e 1 que só vale para um dos barbeiros).
+
+**Projeto real:** funções, tabelas, restrições, permissões, tarefas e exemplos iguais aos do banco local (somas MD5). Agendamento completo até a agenda feito no site com o banco real, e apagado depois. `node scripts/consultar-banco.mjs`: `has_examples: true`. Avisos de segurança: só os esperados.
+
+**Conferência:** dois agentes, uma rodada. O do banco não achou nada. O do site achou três pontos, confirmados e corrigidos, cada um com teste:
+- com dois horários no mesmo barbeiro e dia, a tela parava no primeiro, e não no que a pessoa acabou de marcar;
+- dentro da agenda, o link do rodapé podia deixar o próprio horário fora da tela;
+- a confirmação de um horário de dia passado oferecia uma agenda que não o mostra mais: o botão some nesse caso.
+
 ## Assinatura do rodapé
 
 Pedido do Lucas em 27/12/2026: trocada pela Traço escura com a logo DLK, do pacote dele. Conferida lado a lado com a faixa oficial de 375 px e medida a 320, 375 e 1440 px: 40 px de altura, quadrado de 29 px em y = 5, sem estouro. Capturas em [`docs/assinatura/`](../assinatura/).
@@ -72,5 +93,6 @@ Pedido do Lucas em 27/12/2026: trocada pela Traço escura com a logo DLK, do pac
 - [ ] Fase 1: o fluxo inteiro no próprio celular.
 - [ ] Fase 1: no GitHub, trocar o endereço em *About* do repositório, que ainda é o antigo.
 - [ ] Fase 2: o tom dos textos de aviso no Contato, na newsletter e nos botões.
+- [ ] Fase 3: se a passagem de cliente para barbeiro causa o efeito desejado.
 - [ ] Depois de publicar: recarregar uma página interna no endereço real e ver se os ícones aparecem.
 - [ ] Depois de publicar: em **Actions → Manter acordado**, desligar e religar a tarefa, para os avisos de falha chegarem no seu e-mail.

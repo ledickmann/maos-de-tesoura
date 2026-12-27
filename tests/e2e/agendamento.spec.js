@@ -301,7 +301,7 @@ test('sete dias, com domingo e dias sem vaga desabilitados', async ({ page }) =>
     })
   })
   await page.goto('booking?servico=1')
-  await chooseProfessional(page, 'João Silva')
+  await chooseProfessional(page, ownBarber().name)
   await expect(dayButtons(page)).toHaveCount(7)
 
   const sunday = dayButtons(page).filter({ hasText: 'Dom' })
@@ -340,7 +340,7 @@ test('o link com serviço vale com a tela aberta, e voltar mantém as escolhas',
   await expect(chosen).toContainText('Sobrancelha')
 
   await chooseService(page, 'Barba')
-  await chooseProfessional(page, 'João Silva')
+  await chooseProfessional(page, ownBarber().name)
   const time = await chooseFirstTime(page)
   await nameField(page).fill('Ana')
   await step(page, 4).getByRole('link').click()
@@ -379,7 +379,7 @@ test('com o banco fora, o site abre e o agendamento avisa sem perder as escolhas
 
   // Sem os horários
   await page.goto('booking?servico=1')
-  await step(page, 2).getByRole('button', { name: 'João Silva' }).click()
+  await step(page, 2).getByRole('button', { name: ownBarber().name }).click()
   await expect(step(page, 3).getByRole('alert')).toContainText(OFFLINE)
   await expect(page.locator('[aria-pressed="true"]')).toHaveCount(2)
   await page.unroute(API)
