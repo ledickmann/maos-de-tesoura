@@ -47,6 +47,18 @@ Branch `feat/evolucao-1-basico`. Migração no projeto real: `20261227081943_age
 - Quem chamar a API à mão pode criar sessões com muito texto dentro e ocupar espaço. O limite de logins por IP e a limpeza atrasam, mas não impedem.
 - No pior caso, a espera ao confirmar com a rede ruim chega a 16 segundos: 8 do pedido e 8 da consulta que evita duplicar.
 
+## Fase 2: conteúdo honesto
+
+Branch `feat/evolucao-2-conteudo`. Sem mudança no banco. **Em conferência.**
+
+| Pronto quando | Estado | Prova |
+|---|---|---|
+| Nenhum `wa.me`, `tel:` ou `mailto:` no `dist/`; nenhum e-mail pessoal no repositório | passou | `grep -rlE 'wa\.me\|tel:\|mailto:'` no build: 0; `git grep` do e-mail: 0. Nas capturas antigas de `docs/ux-audit/screenshots`, o e-mail aparecia 50 vezes em 44 imagens: esse trecho foi coberto, e uma nova busca por semelhança achou 0 |
+| Depoimentos e números com a etiqueta visível sem rolar na seção, a 390 px | passou | `yarn test:e2e` (`exemplos.spec.js`) |
+| Contato e newsletter sem nenhuma requisição, e a tela diz isso | passou | `yarn test:e2e` (`contato.spec.js`) |
+
+Nesta rodada: `yarn test` 73 de 73; `exemplos` e `contato` 51 passaram; `paginas` 56 passaram.
+
 ## O que só o Lucas confere
 
 - [ ] Fase 1: o fluxo inteiro no próprio celular.
