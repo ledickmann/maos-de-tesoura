@@ -30,6 +30,7 @@ const dayFormatter = (options) => new Intl.DateTimeFormat('pt-BR', { timeZone: '
 
 const longFormatter = dayFormatter({ weekday: 'long', day: 'numeric', month: 'long' })
 const shortFormatter = dayFormatter({ weekday: 'short' })
+const weekdayFormatter = dayFormatter({ weekday: 'long' })
 
 const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1)
 
@@ -94,6 +95,9 @@ export const fillDay = ({ opensAt, closesAt, rows }) => {
 // 'Segunda, 4 de janeiro'
 export const formatDay = (day) =>
   capitalize(longFormatter.format(dayToDate(day)).replace('-feira', ''))
+
+// 'segunda'
+export const weekdayName = (day) => weekdayFormatter.format(dayToDate(day)).replace('-feira', '')
 
 // 'Seg 4/1'
 export const formatDayShort = (day) => {
