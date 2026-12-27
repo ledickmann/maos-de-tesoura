@@ -16,15 +16,23 @@ const messages = {
   INVALID_NAME: INVALID_NAME_MESSAGE,
   LIMIT_REACHED:
     'Esta demonstração permite 2 horários por pessoa. Eles são apagados em até 7 dias.',
+  NOT_FOUND: 'Esse cliente não está mais na agenda. Confira a lista atualizada.',
+  BLOCK_LIMIT: 'Dá para bloquear até 40 horários. Libere um para bloquear outro.',
   RATE_LIMIT: 'Muita gente testando agora. Tente daqui a pouco',
   ID_REUSED: OFFLINE_MESSAGE,
   NO_SESSION: OFFLINE_MESSAGE,
   OFFLINE: OFFLINE_MESSAGE,
 }
 
+// Os textos acima falam com quem agenda; estes, com quem cuida da agenda
+const blockMessages = {
+  SLOT_TAKEN: 'Alguém acabou de marcar esse horário. Escolha outro para bloquear.',
+  INVALID_SLOT: 'Esse horário já passou. Escolha um que ainda não começou.',
+}
+
 export class BookingError extends Error {
-  constructor(code, cause) {
-    super(messages[code], { cause })
+  constructor(code, cause, message = messages[code]) {
+    super(message, { cause })
     this.name = 'BookingError'
     this.code = code
   }
@@ -106,14 +114,16 @@ const hasSession = async (client) => {
 
 let signingIn = null
 
-// Sem sessão, cria o usuário anônimo. Dois pedidos ao mesmo tempo dividem o mesmo login.
+// Sem sessão, cria o usuário anônimo e devolve true. Dois pedidos ao mesmo tempo
+// dividem o mesmo login.
 const ensureSession = async (client) => {
-  if (await hasSession(client)) return
+  if (await hasSession(client)) return false
   signingIn ??= client.auth.signInAnonymously().finally(() => {
     signingIn = null
   })
   const { error } = await signingIn
   if (error) throw toBookingError(error)
+  return true
 }
 
 // A limpeza de 7 dias apaga o usuário, mas a sessão continua no aparelho: larga
@@ -210,7 +220,7 @@ export const getDayAgenda = (professionalId, day) =>
       return {
         opensAt: agenda.opens_at,
         closesAt: agenda.closes_at,
-        // `reserved`, de outro visitante, só traz o início e o fim
+        // `reserved`, de outro visitante, e `blocked` só trazem o início e o fim
         rows: agenda.rows.map((row) => ({
           kind: row.kind,
           id: row.id,
@@ -219,7 +229,35 @@ export const getDayAgenda = (professionalId, day) =>
           serviceId: row.service_id,
           name: row.customer_name,
           phone: row.customer_phone,
+          mark: row.mark,
         })),
       }
     }),
   )
+
+// As duas mudam só o que este visitante vê, e repetir não muda nada. Devolvem true
+// se foi preciso criar outro usuário: o que havia na tela era do anterior.
+const change = (name, params) =>
+  runOperation((client, signal) =>
+    withFreshSession(client, async () => {
+      const isNewVisitor = await ensureSession(client)
+      await send(client.rpc(name, params).abortSignal(signal))
+      return isNewVisitor
+    }),
+  )
+
+// `status`: 'attended', 'no_show' ou null, que desfaz
+export const setMark = (bookingId, status) =>
+  change('set_mark', { p_booking: bookingId, p_status: status })
+
+export const setBlock = async (professionalId, startsAt, blocked) => {
+  try {
+    return await change('set_block', {
+      p_professional: professionalId,
+      p_starts_at: startsAt,
+      p_blocked: blocked,
+    })
+  } catch (error) {
+    throw new BookingError(error.code, error, blockMessages[error.code])
+  }
+}

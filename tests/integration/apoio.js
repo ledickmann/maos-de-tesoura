@@ -9,6 +9,9 @@ export const newClient = () =>
 
 export const anon = newClient()
 
+const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' })
+export const localDay = (instant) => dayFormat.format(new Date(instant))
+
 export const createVisitors = (count) =>
   Promise.all(
     Array.from({ length: count }, async () => {
@@ -46,8 +49,9 @@ export const outcome = ({ status, error }) =>
 export const tally = (responses) =>
   responses.map(outcome).reduce((all, key) => ({ ...all, [key]: (all[key] ?? 0) + 1 }), {})
 
-export async function freeSlots(service, professional) {
-  const { data, error } = await anon.rpc('get_free_slots', {
+// Sem dizer quem pergunta, são os horários de quem não tem sessão
+export async function freeSlots(service, professional, client = anon) {
+  const { data, error } = await client.rpc('get_free_slots', {
     p_service: service,
     p_professional: professional,
   })

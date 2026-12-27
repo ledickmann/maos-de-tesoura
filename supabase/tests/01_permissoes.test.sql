@@ -37,8 +37,11 @@ select set_eq(
       and c.relkind in ('r', 'p')
       and has_table_privilege(r.role, c.oid, p.privilege)
   $$,
-  $$ values ('bookings', 'authenticated', 'SELECT') $$,
-  'o único acesso direto a tabela é a leitura de bookings com sessão'
+  $$
+    values ('bookings', 'authenticated', 'SELECT'), ('visitor_marks', 'authenticated', 'SELECT'),
+           ('visitor_blocks', 'authenticated', 'SELECT')
+  $$,
+  'o único acesso direto a tabela é a leitura, com sessão, de agendamentos, marcas e bloqueios'
 );
 
 select is_empty(
@@ -65,7 +68,8 @@ select set_eq(
   $$,
   $$
     values ('get_free_slots', 'anon'), ('get_free_slots', 'authenticated'),
-           ('book', 'authenticated'), ('get_day_agenda', 'authenticated'), ('ping', 'anon')
+           ('book', 'authenticated'), ('get_day_agenda', 'authenticated'), ('ping', 'anon'),
+           ('set_mark', 'authenticated'), ('set_block', 'authenticated')
   $$,
   'só as funções previstas, cada uma só para quem deve chamar'
 );
@@ -130,12 +134,22 @@ values
   ('e0000000-0000-4000-8000-0000000000ee', null, true,
    'Rafael', '(00) 90000-0001', 1, 1, '2025-01-06 14:00Z', '2025-01-06 14:30Z');
 
+insert into public.visitor_marks (visitor_id, booking_id, status) values
+  ('a0000000-0000-4000-8000-000000000001', 'e0000000-0000-4000-8000-0000000000ee', 'attended'),
+  ('b0000000-0000-4000-8000-000000000001', 'e0000000-0000-4000-8000-0000000000ee', 'no_show'),
+  ('b0000000-0000-4000-8000-000000000001', 'b0000000-0000-4000-8000-0000000000bb', 'no_show');
+
+insert into public.visitor_blocks (visitor_id, professional_id, starts_at, ends_at) values
+  ('a0000000-0000-4000-8000-000000000001', 1, '2025-01-06 15:00Z', '2025-01-06 15:30Z'),
+  ('b0000000-0000-4000-8000-000000000001', 1, '2025-01-06 16:00Z', '2025-01-06 16:30Z');
+
 create temp table tentativas (tabela text, acao text, comando text);
 insert into tentativas
 select t.tabela, a.acao, format(a.comando, t.tabela, t.coluna)
 from (values
   ('services', 'name'), ('professionals', 'name'),
-  ('professional_services', 'service_id'), ('bookings', 'customer_name')
+  ('professional_services', 'service_id'), ('bookings', 'customer_name'),
+  ('visitor_marks', 'status'), ('visitor_blocks', 'professional_id')
 ) as t (tabela, coluna)
 cross join (values
   ('ler', 'select * from public.%1$I'),
@@ -168,6 +182,13 @@ select throws_ok(
 select throws_ok(
   $$ select private.seed_examples() $$, '42501', null, 'sem sessão: não gera exemplos'
 );
+select throws_ok(
+  $$ select public.set_mark('e0000000-0000-4000-8000-0000000000ee', 'attended') $$,
+  '42501', null, 'sem sessão: não marca'
+);
+select throws_ok(
+  $$ select public.set_block(1, now(), true) $$, '42501', null, 'sem sessão: não bloqueia'
+);
 
 -- Visitante A
 reset role;
@@ -176,7 +197,7 @@ select set_config('request.jwt.claims',
   '{"sub":"a0000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":true}', true);
 
 select throws_ok(comando, '42501', null, format('visitante A: não pode %s %s', acao, tabela))
-from tentativas where (tabela, acao) <> ('bookings', 'ler');
+from tentativas where acao <> 'ler' or tabela not in ('bookings', 'visitor_marks', 'visitor_blocks');
 
 select results_eq(
   'select customer_name from public.bookings', array['Visitante A'],
@@ -208,12 +229,58 @@ select throws_ok(
   '42501', null, 'visitante A: não vê a agenda como se fosse B'
 );
 
+select results_eq(
+  'select visitor_id, booking_id, status from public.visitor_marks',
+  $$ values ('a0000000-0000-4000-8000-000000000001'::uuid,
+             'e0000000-0000-4000-8000-0000000000ee'::uuid, 'attended') $$,
+  'visitante A: lê só a própria marca, mesmo com a de B no mesmo exemplo'
+);
+select results_eq(
+  'select visitor_id, starts_at from public.visitor_blocks',
+  $$ values ('a0000000-0000-4000-8000-000000000001'::uuid, '2025-01-06 15:00Z'::timestamptz) $$,
+  'visitante A: lê só o próprio bloqueio'
+);
+select throws_ok(
+  $$ insert into public.visitor_marks (visitor_id, booking_id, status) values
+     ('a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-0000000000aa', 'attended') $$,
+  '42501', null, 'visitante A: não grava marca direto nem para si'
+);
+select throws_ok(
+  $$ insert into public.visitor_blocks (visitor_id, professional_id, starts_at, ends_at) values
+     ('a0000000-0000-4000-8000-000000000001', 1, '2025-01-06 17:00Z', '2025-01-06 17:30Z') $$,
+  '42501', null, 'visitante A: não grava bloqueio direto nem para si'
+);
+select throws_ok(
+  $$ select private.do_mark('b0000000-0000-4000-8000-000000000001',
+       'e0000000-0000-4000-8000-0000000000ee', null) $$,
+  '42501', null, 'visitante A: não desfaz marca em nome de B'
+);
+select throws_ok(
+  $$ select private.do_block('b0000000-0000-4000-8000-000000000001', 1, '2025-01-06 16:00Z', false) $$,
+  '42501', null, 'visitante A: não libera em nome de B'
+);
+
+-- Pelas funções do site, A mexe só no que é dele
+select throws_ok(
+  $$ select public.set_mark('b0000000-0000-4000-8000-0000000000bb', null) $$,
+  'P0001', 'NOT_FOUND', 'visitante A: não mexe na marca do agendamento de B'
+);
+select lives_ok(
+  $$ select public.set_mark('e0000000-0000-4000-8000-0000000000ee', null) $$,
+  'visitante A: desfaz a própria marca no exemplo'
+);
+select lives_ok(
+  $$ select public.set_block(1, '2025-01-06 16:00Z', false) $$,
+  'visitante A: liberar o horário que só B bloqueou não dá erro'
+);
+select is_empty('select 1 from public.visitor_marks', 'visitante A: ficou sem marca');
+
 -- Visitante B
 select set_config('request.jwt.claims',
   '{"sub":"b0000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":true}', true);
 
 select throws_ok(comando, '42501', null, format('visitante B: não pode %s %s', acao, tabela))
-from tentativas where (tabela, acao) <> ('bookings', 'ler');
+from tentativas where acao <> 'ler' or tabela not in ('bookings', 'visitor_marks', 'visitor_blocks');
 
 select results_eq(
   'select customer_name from public.bookings', array['Visitante B'],
@@ -228,9 +295,23 @@ select throws_ok(
   'P0001', 'ID_REUSED', 'visitante B: repetir o pedido de A não devolve os dados de A'
 );
 
+select results_eq(
+  'select visitor_id, booking_id, status from public.visitor_marks order by booking_id',
+  $$ values
+    ('b0000000-0000-4000-8000-000000000001'::uuid, 'b0000000-0000-4000-8000-0000000000bb'::uuid, 'no_show'),
+    ('b0000000-0000-4000-8000-000000000001'::uuid, 'e0000000-0000-4000-8000-0000000000ee'::uuid, 'no_show') $$,
+  'visitante B: lê só as próprias marcas, intactas depois do que A fez'
+);
+select results_eq(
+  'select visitor_id, starts_at from public.visitor_blocks',
+  $$ values ('b0000000-0000-4000-8000-000000000001'::uuid, '2025-01-06 16:00Z'::timestamptz) $$,
+  'visitante B: lê só o próprio bloqueio, intacto depois do que A fez'
+);
+
 -- Token sem usuário
 select set_config('request.jwt.claims', '{"role":"authenticated"}', true);
-select is_empty('select 1 from public.bookings', 'token sem usuário: não lê nada');
+select is_empty(format('select 1 from public.%I', t), 'token sem usuário: não lê nada em ' || t)
+from unnest(array['bookings', 'visitor_marks', 'visitor_blocks']) t;
 select throws_ok(
   $$ select public.book(gen_random_uuid(), 1, 1, now(), 'Ana') $$,
   'P0001', 'NO_SESSION', 'token sem usuário: book devolve NO_SESSION'
@@ -238,6 +319,14 @@ select throws_ok(
 select throws_ok(
   $$ select public.get_day_agenda(1, (now() at time zone 'America/Sao_Paulo')::date) $$,
   'P0001', 'NO_SESSION', 'token sem usuário: a agenda devolve NO_SESSION'
+);
+select throws_ok(
+  $$ select public.set_mark('e0000000-0000-4000-8000-0000000000ee', 'attended') $$,
+  'P0001', 'NO_SESSION', 'token sem usuário: set_mark devolve NO_SESSION'
+);
+select throws_ok(
+  $$ select public.set_block(1, now(), true) $$,
+  'P0001', 'NO_SESSION', 'token sem usuário: set_block devolve NO_SESSION'
 );
 
 reset role;

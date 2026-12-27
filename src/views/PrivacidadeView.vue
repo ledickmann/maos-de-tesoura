@@ -15,6 +15,10 @@
           <li><strong>O nome que você digita</strong> ao agendar. Pode ser inventado.</li>
           <li><strong>O horário escolhido</strong>, com o serviço e o barbeiro.</li>
           <li>
+            <strong>O que você muda na agenda do barbeiro</strong>: quem você marcou como "atendido"
+            ou "faltou" e os horários que bloqueou.
+          </li>
+          <li>
             <strong>Uma sessão anônima no seu aparelho</strong>, sem e-mail nem senha. É ela que
             mostra ao site quais horários são seus.
           </li>
@@ -28,8 +32,8 @@
       <section>
         <h2>Por quanto tempo</h2>
         <p>
-          O nome e o horário são apagados sozinhos 7 dias depois de criados. Os dados técnicos
-          seguem o prazo do próprio Supabase.
+          O nome, o horário, as marcas de "atendido" e "faltou" e os bloqueios são apagados sozinhos
+          7 dias depois de criados. Os dados técnicos seguem o prazo do próprio Supabase.
         </p>
       </section>
 
@@ -37,7 +41,8 @@
         <h2>Quem vê</h2>
         <p>
           Só você e o responsável pelo projeto. Os outros visitantes percebem apenas que aquele
-          horário não está livre.
+          horário não está livre. As marcas e os bloqueios eles não veem: para eles, um horário que
+          você bloqueou continua livre.
         </p>
       </section>
 

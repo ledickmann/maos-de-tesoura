@@ -130,6 +130,49 @@ describe('horários livres', () => {
     expect(await api.getFreeSlots(1, 1)).toEqual([request.startsAt])
     expect(calls).toEqual(['get_free_slots'])
   })
+
+  // Quem está pedindo, pelo que foi no cabeçalho
+  const answerAs = () => {
+    const callers = []
+    answers.get_free_slots = (_url, init) => {
+      callers.push(new Headers(init.headers).get('authorization'))
+      return json([])
+    }
+    return callers
+  }
+  const signIn = async () => {
+    answers.book = () => json(row)
+    await api.book(request)
+    calls.length = 0
+  }
+  const visitor = 'Bearer token'
+
+  it('usa a sessão do aparelho, para descontar os próprios bloqueios', async () => {
+    await signIn()
+    const callers = answerAs()
+    await api.getFreeSlots(1, 1)
+    expect(callers).toEqual([visitor])
+    expect(calls).toEqual(['get_free_slots'])
+  })
+
+  it('sessão vencida que o servidor não renova: segue sem ela e sem usuário novo', async () => {
+    await signIn()
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * 60 * 60 * 1000 })
+    answers.token = () => json({ code: 'refresh_token_not_found', message: 'vencida' }, 400)
+    const callers = answerAs()
+    expect(await api.getFreeSlots(1, 1)).toEqual([])
+    expect(callers).toHaveLength(1)
+    expect(callers).not.toContain(visitor)
+    expect(calls).toEqual(['token', 'get_free_slots'])
+  })
+
+  it('sessão recusada com 401: repete sem ela e sem usuário novo', async () => {
+    await signIn()
+    const replies = [() => json({ code: 'PGRST303', message: 'JWT expired' }, 401), () => json([])]
+    answers.get_free_slots = () => replies.shift()()
+    expect(await api.getFreeSlots(1, 1)).toEqual([])
+    expect(calls).toEqual(['get_free_slots', 'logout', 'get_free_slots'])
+  })
 })
 
 describe('confirmar', () => {
@@ -192,6 +235,7 @@ describe('agenda do dia', () => {
     ends_at: '2027-01-04T12:30:00+00:00',
     service_id: 1,
     customer_name: 'Ana',
+    mark: 'no_show',
   }
   const reserved = {
     kind: 'reserved',
@@ -221,6 +265,7 @@ describe('agenda do dia', () => {
           endsAt: own.ends_at,
           serviceId: 1,
           name: 'Ana',
+          mark: 'no_show',
         },
         { kind: 'reserved', startsAt: reserved.starts_at, endsAt: reserved.ends_at },
       ],
@@ -249,6 +294,84 @@ describe('agenda do dia', () => {
     answers.signup = session
     answers.get_day_agenda = () => json(day)
     expect((await api.getDayAgenda(1, '2027-01-04')).rows).toHaveLength(2)
+  })
+})
+
+describe('controle do dia', () => {
+  const bodyOf = (name) => {
+    const bodies = []
+    answers[name] = (_url, init) => {
+      bodies.push(JSON.parse(init.body))
+      return new Response(null, { status: 204 })
+    }
+    return bodies
+  }
+  const mark = () => api.setMark(request.id, 'attended')
+  const block = () => api.setBlock(3, request.startsAt, true)
+
+  it('marca e desfaz', async () => {
+    const bodies = bodyOf('set_mark')
+    await api.setMark(request.id, 'no_show')
+    await api.setMark(request.id, null)
+    expect(bodies).toEqual([
+      { p_booking: request.id, p_status: 'no_show' },
+      { p_booking: request.id, p_status: null },
+    ])
+    expect(calls).toEqual(['signup', 'set_mark', 'set_mark'])
+  })
+
+  it('bloqueia e libera', async () => {
+    const bodies = bodyOf('set_block')
+    await block()
+    await api.setBlock(3, request.startsAt, false)
+    expect(bodies).toEqual([
+      { p_professional: 3, p_starts_at: request.startsAt, p_blocked: true },
+      { p_professional: 3, p_starts_at: request.startsAt, p_blocked: false },
+    ])
+  })
+
+  it.each([
+    ['set_mark', 'NOT_FOUND', 'Esse cliente não está mais na agenda. Confira a lista atualizada.'],
+    [
+      'set_block',
+      'BLOCK_LIMIT',
+      'Dá para bloquear até 40 horários. Libere um para bloquear outro.',
+    ],
+    [
+      'set_block',
+      'SLOT_TAKEN',
+      'Alguém acabou de marcar esse horário. Escolha outro para bloquear.',
+    ],
+    ['set_block', 'INVALID_SLOT', 'Esse horário já passou. Escolha um que ainda não começou.'],
+  ])('%s: %s tem texto próprio', async (name, code, message) => {
+    answers[name] = () => dbError(code)
+    const action = name === 'set_mark' ? mark : block
+    await expect(action()).rejects.toMatchObject({ code, message })
+  })
+
+  it.each([
+    ['set_mark', () => mark()],
+    ['set_block', () => block()],
+  ])('%s: sem rede vira OFFLINE; usuário apagado entra de novo', async (name, action) => {
+    answers[name] = () => Promise.reject(new TypeError('Failed to fetch'))
+    await expect(action()).rejects.toMatchObject({
+      code: 'OFFLINE',
+      message: expect.stringContaining('A agenda está fora do ar agora.'),
+    })
+    calls.length = 0
+    const replies = [() => dbError('NO_SESSION'), () => new Response(null, { status: 204 })]
+    answers[name] = () => replies.shift()()
+    await action()
+    expect(calls).toEqual([name, 'logout', 'signup', name])
+  })
+
+  it('8 segundos sem resposta viram OFFLINE', async () => {
+    answers.set_mark = hang
+    vi.useFakeTimers()
+    const code = codeOf(mark())
+    await vi.waitUntil(() => calls.includes('set_mark'))
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(await code).toBe('OFFLINE')
   })
 })
 

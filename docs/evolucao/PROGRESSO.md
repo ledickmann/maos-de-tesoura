@@ -77,12 +77,34 @@ Branch `feat/evolucao-3-agenda`. Migração no projeto real: `20261227093720_age
 
 **No fim da fase, tudo de novo:** `yarn test` 89 de 89; `yarn test:db` 228 asserções, `PASS`; `yarn test:integration` 19 de 19; `yarn test:e2e` 172 passaram e 8 não se aplicam (7 do menu do celular a 1440 px e 1 que só vale para um dos barbeiros).
 
-**Projeto real:** funções, tabelas, restrições, permissões, tarefas e exemplos iguais aos do banco local (somas MD5). Agendamento completo até a agenda feito no site com o banco real, e apagado depois. `node scripts/consultar-banco.mjs`: `has_examples: true`. Avisos de segurança: só os esperados.
+**Projeto real:** funções, tabelas, restrições, permissões, tarefas e exemplos iguais aos do banco local (somas MD5). Agendamento completo até a agenda feito no site com o banco real, e apagado depois. `node scripts/consultar-banco.mjs`: `has_examples: true`. Avisos de segurança: só os esperados. A tarefa `exemplos` rodou sozinha às 10:07 UTC de 27/12/2026, `succeeded` em `cron.job_run_details`.
 
 **Conferência:** dois agentes, uma rodada. O do banco não achou nada. O do site achou três pontos, confirmados e corrigidos, cada um com teste:
 - com dois horários no mesmo barbeiro e dia, a tela parava no primeiro, e não no que a pessoa acabou de marcar;
 - dentro da agenda, o link do rodapé podia deixar o próprio horário fora da tela;
 - a confirmação de um horário de dia passado oferecia uma agenda que não o mostra mais: o botão some nesse caso.
+
+## Fase 4: controle do dia
+
+Branch `feat/evolucao-4-controle`. Migração no projeto real: `20261227101552_controle`.
+
+| Pronto quando | Estado | Prova |
+|---|---|---|
+| Marcar, desfazer e bloquear continuam depois de recarregar | passou | `yarn test:e2e` (`agenda.spec.js`); refeito no projeto real: [390 px](capturas/fase-4-controle-390.png), [1440 px](capturas/fase-4-controle-1440.png) (esta, do banco local) |
+| O horário bloqueado some do agendamento da mesma pessoa e continua livre para outra | passou | `yarn test:integration` e `yarn test:e2e`; por fora, 36 listas de horários comparadas com um cálculo separado: 0 diferenças |
+| 2 cortes e 1 combo: 3 clientes, 0 faltas, R$ 85,00; uma falta: R$ 60,00; desfeita, volta | passou | `yarn test` (`daySummary.test.js`) e `yarn test:e2e`; o conferente repetiu na agenda do Pedro de sábado, 2 de janeiro |
+| Um visitante não lê nem altera marcas e bloqueios de outro | passou | `yarn test:db` e `yarn test:integration`; por fora, pela API, em tabela e em função |
+
+**No fim da fase, tudo de novo:** `yarn test` 106 de 106; `yarn test:db` 381 asserções, `PASS`; `yarn test:integration` 29 de 29; `yarn test:e2e` 196 passaram e 8 não se aplicam.
+
+**Projeto real:** funções, tabelas, restrições, permissões, tarefas e exemplos iguais aos do banco local (somas MD5). Agendar, marcar falta, bloquear e recarregar feitos no site com o banco real, e apagados depois. Avisos de segurança: só os esperados, agora também para as tabelas e funções novas.
+
+**Conferência:** dois agentes, uma rodada. Cinco achados pequenos, confirmados e corrigidos:
+- marcar um agendamento vencido no instante da limpeza dava *deadlock*, que chegava como erro 500. Refeito o mesmo ataque: 0;
+- com a resposta perdida no caminho, o aviso dizia "não foi salva" mesmo quando tinha sido;
+- com o usuário apagado e a tela aberta, ficavam na tela as marcas do anterior;
+- com a tela aberta de um dia para o outro, o aviso pedia para conferir uma lista que não se atualizava;
+- voltando pelo teclado, os botões dos barbeiros paravam atrás do cabeçalho.
 
 ## Assinatura do rodapé
 
@@ -94,5 +116,6 @@ Pedido do Lucas em 27/12/2026: trocada pela Traço escura com a logo DLK, do pac
 - [ ] Fase 1: no GitHub, trocar o endereço em *About* do repositório, que ainda é o antigo.
 - [ ] Fase 2: o tom dos textos de aviso no Contato, na newsletter e nos botões.
 - [ ] Fase 3: se a passagem de cliente para barbeiro causa o efeito desejado.
+- [ ] Fase 4: se o resumo (clientes, faltas e previsto) é o que um dono olharia primeiro.
 - [ ] Depois de publicar: recarregar uma página interna no endereço real e ver se os ícones aparecem.
 - [ ] Depois de publicar: em **Actions → Manter acordado**, desligar e religar a tarefa, para os avisos de falha chegarem no seu e-mail.
