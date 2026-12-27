@@ -277,6 +277,16 @@ test('a 320 px e pelo teclado, tudo cabe e se alcança', async ({ page }) => {
   for (const link of await links.all()) {
     expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44)
   }
+
+  // De volta do rodapé, o link com foco não para atrás do header
+  await page.setViewportSize({ width: 390, height: 664 })
+  await links.last().focus()
+  for (let index = 0; index < 8; index += 1) await page.keyboard.press('Tab')
+  for (let index = 0; index < 8; index += 1) await page.keyboard.press('Shift+Tab')
+  await expect(links.last()).toBeFocused()
+  const header = await page.getByRole('banner').boundingBox()
+  expect((await links.last().boundingBox()).y).toBeGreaterThanOrEqual(header.height)
+
   await links.first().focus()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/booking$/)

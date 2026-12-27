@@ -1,4 +1,5 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, START_LOCATION } from 'vue-router'
+import { useNotificationStore } from '@/stores/notification'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL), // Usa a base URL do Vite
@@ -77,6 +78,26 @@ const router = createRouter({
     if (to.hash) return { el: to.hash, top: 100, behavior }
     return { top: 0, behavior }
   },
+})
+
+let loadNotice
+
+// O arquivo da próxima tela não veio. Se o site responde, ele foi publicado de novo com a
+// aba aberta, e os arquivos mudaram de nome: abrir o endereço por inteiro resolve. Se não
+// responde, é a internet: a pessoa fica onde está, com o que já escolheu.
+router.onError(async (_error, to, from) => {
+  const site = await fetch(import.meta.env.BASE_URL, { cache: 'no-store' }).catch(() => null)
+  if (router.currentRoute.value !== from) return // a pessoa já foi a outra tela
+  // Vindo de uma abertura por inteiro, repetir viraria um ciclo sem fim
+  if (site?.ok && from !== START_LOCATION) {
+    window.location.assign(router.resolve(to).href)
+    return
+  }
+  const notifications = useNotificationStore()
+  notifications.removeNotification(loadNotice)
+  loadNotice = notifications.showError(
+    'Não deu para abrir a página. Confira sua internet e tente de novo.',
+  )
 })
 
 // Título da aba por rota (WCAG 2.4.2)

@@ -98,7 +98,7 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 
 Como funciona:
 
-- **O visitante entra com uma sessão anônima**, sem e-mail nem senha, criada só ao confirmar um horário.
+- **O visitante entra com uma sessão anônima**, sem e-mail nem senha, criada só ao confirmar um horário ou abrir a agenda do barbeiro.
 - **O site não grava direto em tabela nenhuma.** Tudo passa por funções que validam nome, serviço, horário de funcionamento, antecedência e o limite de 2 horários por pessoa.
 - **Cancelar e remarcar só com 2 horas ou mais.** Quem confere é o banco, e não só a tela.
 - **Horário em dobro é impedido pelo próprio banco**, com uma restrição de exclusão.

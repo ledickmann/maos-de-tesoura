@@ -78,6 +78,11 @@ const { main, secondary } = getInviteLinks()
   }
 }
 
+// Pelo teclado, de volta do rodapé, o link com foco não para atrás do header
+a {
+  scroll-margin-top: calc(#{var.$header-height} + 1rem);
+}
+
 h2 {
   font-family: var.$font-family-primary;
   font-size: var.$font-size-2xl;
