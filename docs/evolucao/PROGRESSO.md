@@ -47,9 +47,30 @@ Branch `feat/evolucao-1-basico`. Migração no projeto real: `20261227081943_age
 - Quem chamar a API à mão pode criar sessões com muito texto dentro e ocupar espaço. O limite de logins por IP e a limpeza atrasam, mas não impedem.
 - No pior caso, a espera ao confirmar com a rede ruim chega a 16 segundos: 8 do pedido e 8 da consulta que evita duplicar.
 
+## Fase 2: conteúdo honesto
+
+Branch `feat/evolucao-2-conteudo`. Sem mudança no banco.
+
+| Pronto quando | Estado | Prova |
+|---|---|---|
+| Nenhum `wa.me`, `tel:` ou `mailto:` no `dist/`; nenhum e-mail pessoal no repositório | passou | `grep -rlE 'wa\.me\|tel:\|mailto:'` no build: 0; `git grep` do e-mail: 0. Nas capturas antigas de `docs/ux-audit/screenshots`, o e-mail aparecia 50 vezes em 44 imagens: esse trecho foi coberto, e uma nova busca por semelhança achou 0 |
+| Depoimentos e números com a etiqueta visível sem rolar na seção, a 390 px | passou | `yarn test:e2e` (`exemplos.spec.js`) |
+| Contato e newsletter sem nenhuma requisição, e a tela diz isso | passou | `yarn test:e2e` (`contato.spec.js`) |
+
+**No fim da fase, tudo de novo:** `yarn test` 73 de 73; `yarn test:db` `PASS`; `yarn test:e2e` 139 passaram e 7 não se aplicam (menu do celular a 1440 px).
+
+**Conferência:** um agente, uma rodada, 22 itens conferidos nas 7 telas. A primeira tentativa caiu com um reinício da máquina e foi refeita. Dois achados pequenos no menu do celular, confirmados e corrigidos, cada um com teste:
+- tocar no espaço vazio do cabeçalho não fechava o menu;
+- com o celular deitado, "Agendar Horário" ficava fora da tela, sem rolagem (já era assim antes da fase).
+
+## Assinatura do rodapé
+
+Pedido do Lucas em 27/12/2026: trocada pela Traço escura com a logo DLK, do pacote dele. Conferida lado a lado com a faixa oficial de 375 px e medida a 320, 375 e 1440 px: 40 px de altura, quadrado de 29 px em y = 5, sem estouro. Capturas em [`docs/assinatura/`](../assinatura/).
+
 ## O que só o Lucas confere
 
 - [ ] Fase 1: o fluxo inteiro no próprio celular.
-- [ ] Fase 1: no GitHub, trocar o endereço em *About* do repositório, que ainda é o antigo, e ver se *Issues* está ligado (a página de privacidade manda pedidos para lá).
+- [ ] Fase 1: no GitHub, trocar o endereço em *About* do repositório, que ainda é o antigo.
+- [ ] Fase 2: o tom dos textos de aviso no Contato, na newsletter e nos botões.
 - [ ] Depois de publicar: recarregar uma página interna no endereço real e ver se os ícones aparecem.
 - [ ] Depois de publicar: em **Actions → Manter acordado**, desligar e religar a tarefa, para os avisos de falha chegarem no seu e-mail.

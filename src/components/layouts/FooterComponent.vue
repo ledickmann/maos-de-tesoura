@@ -33,15 +33,14 @@
               >
                 <i class="fab fa-linkedin-in" aria-hidden="true"></i>
               </a>
-              <a
-                href="https://wa.me/5547555555555"
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
                 class="social-link whatsapp"
                 aria-label="WhatsApp"
+                @click="showDemoNotice('o WhatsApp')"
               >
                 <i class="fab fa-whatsapp" aria-hidden="true"></i>
-              </a>
+              </button>
             </div>
           </div>
 
@@ -83,8 +82,16 @@
               <div class="contact-item">
                 <i class="fas fa-phone" aria-hidden="true"></i>
                 <div>
-                  <p><a href="tel:+5547555555555" class="contact-link">(47) 55555-5555</a></p>
-                  <small>Segunda a Sábado</small>
+                  <p>
+                    <button
+                      type="button"
+                      class="contact-link"
+                      @click="showDemoNotice('o telefone')"
+                    >
+                      (00) 00000-0000
+                    </button>
+                  </p>
+                  <small>Seg-Sex: 9h às 19h<br />Sáb: 8h às 17h</small>
                 </div>
               </div>
               <div class="contact-item">
@@ -98,9 +105,9 @@
                 <i class="fas fa-envelope" aria-hidden="true"></i>
                 <div>
                   <p>
-                    <a href="mailto:devluksjs@gmail.com" class="contact-link"
-                      >devluksjs@gmail.com</a
-                    >
+                    <button type="button" class="contact-link" @click="showDemoNotice('o e-mail')">
+                      contato@exemplo.com
+                    </button>
                   </p>
                 </div>
               </div>
@@ -118,27 +125,36 @@
             <h2>Fique por Dentro das Novidades</h2>
             <p>Receba ofertas especiais, dicas de cuidados e novidades da barbearia</p>
           </div>
-          <form @submit.prevent="subscribeNewsletter" class="newsletter-form">
+          <form
+            ref="newsletterForm"
+            novalidate
+            class="newsletter-form"
+            @submit.prevent="subscribeNewsletter"
+          >
             <div class="input-group">
               <label for="newsletter-email" class="sr-only">Seu e-mail</label>
               <input
                 id="newsletter-email"
+                ref="newsletterInput"
                 type="email"
                 v-model="emailNewsletter"
                 placeholder="Seu melhor email"
-                required
                 class="form-input form-input--dark newsletter-input"
+                :class="{ error: newsletterError }"
+                :aria-invalid="!!newsletterError"
+                :aria-describedby="newsletterError ? 'newsletter-error' : undefined"
+                @input="newsletterReply = ''"
               />
-              <button
-                type="submit"
-                class="btn btn--primary newsletter-btn"
-                :disabled="isSubscribing"
-              >
-                <i v-if="isSubscribing" class="fas fa-spinner fa-spin" aria-hidden="true"></i>
-                <i v-else class="fas fa-paper-plane" aria-hidden="true"></i>
-                {{ isSubscribing ? 'Enviando...' : 'Inscrever' }}
+              <button type="submit" class="btn btn--primary newsletter-btn">
+                <i class="fas fa-paper-plane" aria-hidden="true"></i>
+                Inscrever
               </button>
             </div>
+            <p v-if="newsletterError" id="newsletter-error" class="form-error" role="alert">
+              {{ newsletterError }}
+            </p>
+            <!-- Sempre montado, para o leitor de tela anunciar a resposta quando ela aparece -->
+            <p class="newsletter-reply" role="status">{{ newsletterReply }}</p>
           </form>
         </div>
       </div>
@@ -159,38 +175,37 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import { useNotificationStore } from '@/stores/notification'
+import { ref, computed, nextTick } from 'vue'
+import { useDemoNotice } from '@/composables/useDemoNotice'
 import { GITHUB_URL } from '@/config/links'
 import { services } from '@/data/catalog'
+import { validateEmail } from '@/utils/validation'
 
-const notificationStore = useNotificationStore()
+const showDemoNotice = useDemoNotice()
 
 const emailNewsletter = ref('')
-const isSubscribing = ref(false)
+const newsletterForm = ref(null)
+const newsletterInput = ref(null)
+const newsletterError = ref('')
+const newsletterReply = ref('')
 
 const currentYear = computed(() => new Date().getFullYear())
 
-// Newsletter subscription
 const subscribeNewsletter = async () => {
-  try {
-    isSubscribing.value = true
+  newsletterReply.value = ''
+  newsletterError.value = validateEmail(emailNewsletter.value)
 
-    // Validar email
-    if (!emailNewsletter.value || !emailNewsletter.value.includes('@')) {
-      throw new Error('Email inválido')
-    }
-
-    // Simular envio
-    await new Promise((resolve) => setTimeout(resolve, 1500))
-
-    notificationStore.showSuccess('Inscrição realizada com sucesso! Obrigado por se juntar a nós.')
+  if (newsletterError.value) {
+    newsletterInput.value.focus()
+  } else {
     emailNewsletter.value = ''
-  } catch (error) {
-    notificationStore.showError(error.message || 'Erro ao realizar inscrição. Tente novamente.')
-  } finally {
-    isSubscribing.value = false
+    newsletterReply.value =
+      'Demonstração: seu e-mail não foi enviado nem guardado. Num site real, você receberia as novidades da barbearia.'
   }
+
+  // O texto aparece embaixo do campo, que pode estar na borda da tela
+  await nextTick()
+  newsletterForm.value.scrollIntoView({ block: 'nearest' })
 }
 </script>
 
@@ -290,7 +305,9 @@ const subscribeNewsletter = async () => {
     transition:
       transform var.$duration-base var.$ease,
       box-shadow var.$duration-base var.$ease;
+    border: none;
     text-decoration: none;
+    cursor: pointer;
 
     &.github {
       background: #333;
@@ -376,12 +393,17 @@ const subscribeNewsletter = async () => {
       line-height: 1.4;
     }
 
-    // Telefone e e-mail: mesmo estilo dos links do rodapé
+    // Telefone e e-mail: mesmo estilo dos links do rodapé. A área de toque tem 44px,
+    // e as margens negativas mantêm o espaço de 24px na página.
     .contact-link {
       display: inline-flex;
       align-items: center;
-      min-height: 24px;
+      min-height: 44px;
+      margin: -10px 0;
+      border: none;
+      background: none;
       color: inherit;
+      cursor: pointer;
       text-decoration: none;
       transition: color var.$duration-base var.$ease;
 
@@ -447,6 +469,20 @@ const subscribeNewsletter = async () => {
 
   .newsletter-btn {
     white-space: nowrap;
+  }
+
+  // O vermelho de .form-error dá só 3,08:1 sobre esta faixa
+  .form-error {
+    color: var.$secondary;
+  }
+
+  .newsletter-reply {
+    color: var.$accent-light;
+    line-height: 1.5;
+
+    &:not(:empty) {
+      margin-top: 0.75rem;
+    }
   }
 }
 

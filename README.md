@@ -43,7 +43,7 @@ Site de demonstração de uma barbearia fictícia, com catálogo de serviços, p
 | `/privacidade`             | Privacidade | O que fica guardado, por quanto tempo, quem vê e como pedir para apagar                    |
 | qualquer outra             | 404         | Página de rota inexistente                                                                 |
 
-Também há notificações (toasts) globais, título da aba por página e newsletter no rodapé.
+Depoimentos e números trazem a etiqueta "Exemplo". Contato, newsletter, WhatsApp, telefone e e-mail funcionam só na tela e dizem que nada foi enviado. Também há notificações (toasts) globais e título da aba por página.
 
 ## Tecnologias
 

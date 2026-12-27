@@ -20,6 +20,14 @@ export const validateBooking = ({ name }) => {
   }
 }
 
+export const MESSAGE_MAX_LENGTH = 500
+
+// Devolve o texto do erro, ou vazio quando o e-mail serve
+export const validateEmail = (email) => {
+  if (!email) return 'Email é obrigatório'
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? '' : 'Email inválido'
+}
+
 export const validateContact = (contactData) => {
   const errors = {}
 
@@ -27,14 +35,19 @@ export const validateContact = (contactData) => {
     errors.name = 'Nome deve ter pelo menos 2 caracteres'
   }
 
-  if (!contactData.email) {
-    errors.email = 'Email é obrigatório'
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactData.email)) {
-    errors.email = 'Email inválido'
+  const emailError = validateEmail(contactData.email)
+  if (emailError) {
+    errors.email = emailError
+  }
+
+  if (!contactData.subject) {
+    errors.subject = 'Escolha um assunto'
   }
 
   if (!contactData.message || contactData.message.trim().length < 10) {
     errors.message = 'Mensagem deve ter pelo menos 10 caracteres'
+  } else if (contactData.message.length > MESSAGE_MAX_LENGTH) {
+    errors.message = `Mensagem deve ter no máximo ${MESSAGE_MAX_LENGTH} caracteres`
   }
 
   return {

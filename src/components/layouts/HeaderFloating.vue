@@ -1,6 +1,6 @@
 <template>
   <!-- Componente de Header Flutuante, que permanecerá fixo no topo da página com navegação responsiva -->
-  <header :class="['header-floating', { scrolled }]">
+  <header :class="['header-floating', { scrolled }]" @click="onHeaderClick">
     <nav class="toolbar">
       <div class="logo">
         <router-link to="/" class="nav-link-logo" @click="closeMobileMenu">
@@ -48,6 +48,8 @@
       </button>
     </nav>
   </header>
+  <!-- Fora do header: o backdrop-filter prenderia o véu ao tamanho dele -->
+  <div v-if="mobileMenuOpen" class="menu-veil" @click="closeMobileMenu"></div>
 </template>
 
 <script setup>
@@ -79,6 +81,11 @@ const onKeydown = (event) => {
     closeMobileMenu()
     menuToggle.value?.focus()
   }
+}
+
+// O cabeçalho fica por cima do véu: tocar no espaço vazio dele também é tocar fora
+const onHeaderClick = (event) => {
+  if (!event.target.closest('a, button, .mobile-menu')) closeMobileMenu()
 }
 
 // Fecha o menu quando a rota muda (inclusive pelo botão voltar)
@@ -249,6 +256,10 @@ const menuItems = [
   top: var.$header-height-mobile;
   left: 0;
   right: 0;
+  // Com o celular deitado, o menu é mais alto que a tela
+  max-height: calc(100vh - #{var.$header-height-mobile});
+  max-height: calc(100dvh - #{var.$header-height-mobile});
+  overflow-y: auto;
   background: var.$primary;
   backdrop-filter: blur(20px);
   flex-direction: column;
@@ -285,6 +296,20 @@ const menuItems = [
   .mobile-btn-accent {
     padding: 1rem 2rem;
     margin-top: 1rem;
+  }
+}
+
+// Recebe o toque fora do menu, que assim só fecha e não aciona o que está embaixo.
+// Some junto com o menu quando a janela alarga.
+.menu-veil {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: var.$z-menu;
+  background: rgba(var.$primary, 0.5);
+
+  @include mx.down(var.$bp-lg) {
+    display: block;
   }
 }
 

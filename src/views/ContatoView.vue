@@ -19,10 +19,20 @@
           <div class="contact-form-container">
             <div class="form-header">
               <h2>Envie uma Mensagem</h2>
-              <p>Preencha o formulário abaixo e responderemos em breve</p>
+              <p v-if="!submitted">Preencha o formulário abaixo</p>
             </div>
 
-            <form @submit.prevent="handleSubmit" class="contact-form">
+            <!-- A resposta toma o lugar do formulário e recebe o foco: fica na tela e é lida em voz alta -->
+            <div v-if="submitted" class="demo-reply">
+              <p ref="demoReply" role="status" tabindex="-1">
+                Demonstração: sua mensagem não foi enviada. Num site real, ela chegaria ao dono.
+              </p>
+              <button type="button" class="btn btn--primary" @click="writeAnother">
+                Escrever outra mensagem
+              </button>
+            </div>
+
+            <form v-else novalidate @submit.prevent="handleSubmit" class="contact-form">
               <div class="form-group">
                 <label for="name" class="form-label">Nome Completo</label>
                 <input
@@ -33,7 +43,6 @@
                   :class="{ error: errors.name }"
                   :aria-invalid="!!errors.name"
                   :aria-describedby="errors.name ? 'name-error' : undefined"
-                  :disabled="isLoading"
                   placeholder="Digite seu nome completo"
                 />
                 <div v-if="errors.name" id="name-error" class="form-error" role="alert">
@@ -51,7 +60,6 @@
                   :class="{ error: errors.email }"
                   :aria-invalid="!!errors.email"
                   :aria-describedby="errors.email ? 'email-error' : undefined"
-                  :disabled="isLoading"
                   placeholder="seu.email@exemplo.com"
                 />
                 <div v-if="errors.email" id="email-error" class="form-error" role="alert">
@@ -69,7 +77,6 @@
                   class="form-input"
                   placeholder="(11) 99999-9999"
                   maxlength="15"
-                  :disabled="isLoading"
                 />
               </div>
 
@@ -82,7 +89,6 @@
                   :class="{ error: errors.subject }"
                   :aria-invalid="!!errors.subject"
                   :aria-describedby="errors.subject ? 'subject-error' : undefined"
-                  :disabled="isLoading"
                 >
                   <option value="">Selecione um assunto</option>
                   <option value="agendamento">Dúvidas sobre Agendamento</option>
@@ -104,21 +110,28 @@
                   class="form-textarea"
                   :class="{ error: errors.message }"
                   :aria-invalid="!!errors.message"
-                  :aria-describedby="errors.message ? 'message-error' : undefined"
-                  :disabled="isLoading"
+                  :aria-describedby="
+                    errors.message ? 'message-error message-count' : 'message-count'
+                  "
                   rows="5"
                   placeholder="Digite sua mensagem aqui..."
                 ></textarea>
                 <div v-if="errors.message" id="message-error" class="form-error" role="alert">
                   {{ errors.message }}
                 </div>
-                <div class="character-count">{{ formData.message.length }}/500 caracteres</div>
+                <div
+                  id="message-count"
+                  class="character-count"
+                  :class="{ 'character-count--over': excess > 0 }"
+                >
+                  {{ formData.message.length }}/{{ MESSAGE_MAX_LENGTH }} caracteres
+                  <template v-if="excess > 0">({{ excess }} a mais)</template>
+                </div>
               </div>
 
-              <button type="submit" class="btn btn--primary btn--lg" :disabled="isLoading">
-                <i v-if="isLoading" class="fas fa-spinner fa-spin" aria-hidden="true"></i>
-                <i v-else class="fas fa-paper-plane" aria-hidden="true"></i>
-                {{ isLoading ? 'Enviando...' : 'Enviar Mensagem' }}
+              <button type="submit" class="btn btn--primary btn--lg">
+                <i class="fas fa-paper-plane" aria-hidden="true"></i>
+                Enviar Mensagem
               </button>
             </form>
           </div>
@@ -145,8 +158,16 @@
                   </div>
                   <div class="info-details">
                     <strong>Telefone</strong>
-                    <p><a href="tel:+5547555555555" class="contact-link">(47) 55555-5555</a></p>
-                    <small>Segunda a Sábado, 8h às 19h</small>
+                    <p>
+                      <button
+                        type="button"
+                        class="contact-link"
+                        @click="showDemoNotice('o telefone')"
+                      >
+                        (00) 00000-0000
+                      </button>
+                    </p>
+                    <small>Segunda a sexta, 9h às 19h; sábado, 8h às 17h</small>
                   </div>
                 </div>
 
@@ -157,11 +178,14 @@
                   <div class="info-details">
                     <strong>Email</strong>
                     <p>
-                      <a href="mailto:devluksjs@gmail.com" class="contact-link"
-                        >devluksjs@gmail.com</a
+                      <button
+                        type="button"
+                        class="contact-link"
+                        @click="showDemoNotice('o e-mail')"
                       >
+                        contato@exemplo.com
+                      </button>
                     </p>
-                    <small>Resposta em até 24h</small>
                   </div>
                 </div>
 
@@ -201,15 +225,14 @@
                     <i class="fab fa-linkedin-in" aria-hidden="true"></i>
                     LinkedIn
                   </a>
-                  <a
-                    href="https://wa.me/5547555555555"
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <button
+                    type="button"
                     class="social-btn whatsapp"
+                    @click="showDemoNotice('o WhatsApp')"
                   >
                     <i class="fab fa-whatsapp" aria-hidden="true"></i>
                     WhatsApp
-                  </a>
+                  </button>
                 </div>
               </div>
             </div>
@@ -225,15 +248,14 @@
                 </div>
               </div>
               <div class="map-actions">
-                <a
-                  href="https://www.google.com/maps/dir/?api=1&destination=Rua+da+Barbearia+123+Centro+Navegantes+SC"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <button
+                  type="button"
                   class="btn btn--outline map-link"
+                  @click="showDemoNotice('o mapa')"
                 >
                   <i class="fas fa-directions" aria-hidden="true"></i>
                   Como Chegar
-                </a>
+                </button>
               </div>
             </div>
           </div>
@@ -257,15 +279,18 @@
 </template>
 
 <script setup>
-import { ref, reactive, nextTick } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
+import { useDemoNotice } from '@/composables/useDemoNotice'
 import { useNotificationStore } from '@/stores/notification'
 import { GITHUB_URL } from '@/config/links'
-import { validateContact, formatPhone } from '@/utils/validation'
+import { MESSAGE_MAX_LENGTH, validateContact, formatPhone } from '@/utils/validation'
 
 const notificationStore = useNotificationStore()
+const showDemoNotice = useDemoNotice()
 
-const isLoading = ref(false)
 const errors = ref({})
+const submitted = ref(false)
+const demoReply = ref(null)
 
 const formData = reactive({
   name: '',
@@ -275,12 +300,14 @@ const formData = reactive({
   message: '',
 })
 
+const excess = computed(() => formData.message.length - MESSAGE_MAX_LENGTH)
+
 const faqs = ref([
   {
     id: 1,
     question: 'Como posso agendar um horário?',
     answer:
-      'Você pode agendar através do nosso site, telefone ou WhatsApp. Recomendamos agendamento online para maior comodidade.',
+      'Você pode agendar pelo nosso site: escolha o serviço, o barbeiro, o dia e a hora e confirme com o seu nome.',
   },
   {
     id: 2,
@@ -307,10 +334,6 @@ const formatPhoneInput = (event) => {
   formData.phone = formatPhone(value)
 }
 
-const clearErrors = () => {
-  errors.value = {}
-}
-
 // Ordem dos campos no formulário, para levar o foco ao primeiro com erro
 const fieldOrder = ['name', 'email', 'phone', 'subject', 'message']
 
@@ -320,40 +343,33 @@ const focusFirstError = async () => {
   if (first) document.getElementById(first)?.focus()
 }
 
-const handleSubmit = async () => {
-  clearErrors()
+// Aviso do envio anterior, que não pode ficar na tela contradizendo o seguinte
+let errorNotice = null
 
-  // Validar formulário (antes de desabilitar os campos, para o foco poder ir ao primeiro erro)
+const handleSubmit = async () => {
+  notificationStore.removeNotification(errorNotice)
+
   const validation = validateContact(formData)
+  errors.value = validation.errors
 
   if (!validation.isValid) {
-    errors.value = validation.errors
-    notificationStore.showError('Por favor, corrija os erros no formulário')
+    errorNotice = notificationStore.showError('Por favor, corrija os erros no formulário')
     await focusFirstError()
     return
   }
 
-  try {
-    isLoading.value = true
+  Object.keys(formData).forEach((key) => {
+    formData[key] = ''
+  })
+  submitted.value = true
+  await nextTick()
+  demoReply.value.focus()
+}
 
-    // Simular envio
-    await new Promise((resolve) => setTimeout(resolve, 2000))
-
-    // Sucesso
-    notificationStore.showSuccess('Mensagem enviada com sucesso! Entraremos em contato em breve.', {
-      duration: 6000,
-    })
-
-    // Reset formulário
-    Object.keys(formData).forEach((key) => {
-      formData[key] = ''
-    })
-  } catch (error) {
-    notificationStore.showError('Erro ao enviar mensagem. Tente novamente.')
-    console.error('Contact form error:', error)
-  } finally {
-    isLoading.value = false
-  }
+const writeAnother = async () => {
+  submitted.value = false
+  await nextTick()
+  document.getElementById('name').focus()
 }
 </script>
 
@@ -464,6 +480,33 @@ const handleSubmit = async () => {
   margin-top: 0.25rem;
 }
 
+.character-count--over {
+  color: var.$danger;
+  font-weight: 600;
+}
+
+// O foco rola a página até estes: sem a margem, parariam embaixo do cabeçalho fixo e do aviso
+.form-input,
+.form-select,
+.form-textarea,
+.demo-reply p {
+  scroll-margin: 12rem 0 6rem;
+}
+
+.demo-reply {
+  padding: 1.5rem;
+  border: 1px solid var.$secondary-border-light;
+  border-radius: var.$radius-lg;
+  background: var.$secondary-tint;
+
+  p {
+    margin-bottom: 1.5rem;
+    color: var.$text-strong;
+    font-size: var.$font-size-md;
+    line-height: 1.6;
+  }
+}
+
 // Contact Info
 .contact-info-container {
   flex: 1;
@@ -538,12 +581,17 @@ const handleSubmit = async () => {
     font-size: 0.85rem;
   }
 
-  // Telefone e e-mail: sublinhados para se distinguir do texto em volta, com 24px de altura
+  // Telefone e e-mail: sublinhados para se distinguir do texto em volta.
+  // A área de toque tem 44px, e as margens negativas mantêm o espaço de 24px na página.
   .contact-link {
     display: inline-flex;
     align-items: center;
-    min-height: 24px;
+    min-height: 44px;
+    margin: -10px 0;
+    border: none;
+    background: none;
     color: inherit;
+    cursor: pointer;
     text-decoration: underline;
     text-underline-offset: 2px;
 
@@ -575,9 +623,11 @@ const handleSubmit = async () => {
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
+  border: none;
   border-radius: var.$radius-md;
   text-decoration: none;
   font-weight: 500;
+  cursor: pointer;
   transition: box-shadow var.$duration-base var.$ease;
 
   &.github {
