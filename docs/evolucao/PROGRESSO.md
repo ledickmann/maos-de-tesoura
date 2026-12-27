@@ -1,0 +1,55 @@
+# Progresso da evolução
+
+Acompanha o [PLAN.md](PLAN.md). Cada item só conta como pronto com o comando e a saída, ou a captura.
+
+## Preparação
+
+| Item | Estado | Prova |
+|---|---|---|
+| `CLAUDE.md` e ajustes do plano | feito | commit `b6cac48` |
+| Banco local | feito | `npx supabase@3.8.0 start` sobe e aplica `20261227072013_base.sql` |
+| Ensaio no banco local | feito | login anônimo devolveu `is_anonymous=true`; leitura da tabela temporária: 200 com sessão, 401 sem sessão; `DELETE 1` e `DROP TABLE` seguidos |
+| Projeto real | feito | `maos-de-tesoura`, ref `fksbqpoetzvynlthlypx`, São Paulo, plano grátis; autorização do Lucas por escrito em 27/12/2026 |
+| Migração no projeto real | feito | `list_migrations` devolve `20261227072013_base`; o arquivo local tem a mesma versão |
+| Gravação, login e leitura no projeto real | feito | login anônimo `is_anonymous=true`; tabela temporária: 200 com sessão, 401 sem sessão, 403 ao gravar direto; `anon` sem acesso ao schema `private` |
+| Remoções seguidas no projeto real | feito | linha, tabela e usuário de teste apagados em chamadas seguidas, sem bloqueio; no fim, 0 tabelas e 0 usuários |
+| Workflow | feito | um agente leu o banco local e abriu o Chromium a 390 px |
+
+**Para retomar numa máquina nova:** iniciar o `dockerd`, esperar o contêiner do banco ficar *healthy* e rodar `npx supabase@3.8.0 start`.
+
+## Fase 1: o básico funciona
+
+Branch `feat/evolucao-1-basico`. Migração no projeto real: `20261227081943_agendamento`.
+
+| Pronto quando | Estado | Prova |
+|---|---|---|
+| Da Home a "Horário marcado" a 390 px, só com toques e o nome | passou | `yarn test:e2e` (30 testes do agendamento, a 390 e 1440 px); refeito no projeto real: [captura](capturas/fase-1-confirmacao-390.png) |
+| 10 visitantes no mesmo horário, 20 vezes: 1 consegue e 9 recebem `SLOT_TAKEN`, sem erro 500 | passou | `yarn test:integration`: 16 de 16. Refeito por fora, em HTTP direto: 20 respostas 200, 180 `SLOT_TAKEN`, nenhum 5xx |
+| Terceiro horário recusado, inclusive com chamadas simultâneas; dois toques criam um só | passou | `yarn test:integration` e `yarn test:e2e`; por fora, 12 chamadas paralelas, 15 rodadas: sempre 2 linhas |
+| B não lê a linha de A; sem sessão não se lê tabela; gravar direto é recusado | passou | `yarn test:db`: 170 asserções, `Result: PASS` |
+| Limpeza: 7 dias e 1 minuto some, 6 dias e 23 horas fica | passou | `yarn test:db`. No projeto real, um agendamento de teste envelhecido para 7 dias e 1 minuto sumiu, com o usuário, na execução `succeeded` de 27/12/2026 08:21 UTC em `cron.job_run_details`. A tarefa voltou para `17 * * * *` |
+| Nenhum "não implementada"; cada botão tocado | passou | `grep` em `src/` e no build: 0; roteiro do conferente tocou os botões das 7 telas nas duas larguras |
+| Recarregar cada rota abre a tela certa | passou | `yarn test:e2e` sobre o servidor que imita o Pages, inclusive a confirmação e uma rota inexistente |
+| Domingo, horário passado e serviço que passa do fechamento não aparecem nem são aceitos | passou | `yarn test:db`; por fora, 2.808 comparações com um cálculo separado, 0 diferenças |
+| Com o Supabase bloqueado, as páginas abrem e o agendamento avisa | passou | `yarn test:e2e`; [captura](capturas/fase-1-fora-do-ar-390.png) |
+| Nenhum `github.com/ldickmann` nem `ldickmann.github.io` em `src/` e no README | passou | `grep`: 0 |
+
+**Projeto real:** funções, tabelas, permissões e restrições iguais às do banco local (soma MD5 igual nos três grupos). `node scripts/consultar-banco.mjs` respondeu com 354 horários livres de 354. Avisos de segurança: só os três que o plano espera, mais o mesmo aviso de login anônimo nas tabelas internas do `pg_cron`. Dados de teste apagados: 0 agendamentos, 0 usuários.
+
+**GitHub Actions:** o workflow Testes passou inteiro no commit `5cdc5cc`.
+
+**Conferência:** dois agentes, uma rodada. Três achados pequenos, confirmados e corrigidos, com teste ou medição:
+- com rede lenta, quem saía da tela durante o "Confirmando..." era puxado de volta;
+- a 320 px, a Home rolava para o lado e os botões de serviço saíam da caixa;
+- quem pusesse um e-mail na própria sessão, chamando a API à mão, escapava da limpeza de 7 dias.
+
+**Limites que ficam:**
+- Quem chamar a API à mão pode criar sessões com muito texto dentro e ocupar espaço. O limite de logins por IP e a limpeza atrasam, mas não impedem.
+- No pior caso, a espera ao confirmar com a rede ruim chega a 16 segundos: 8 do pedido e 8 da consulta que evita duplicar.
+
+## O que só o Lucas confere
+
+- [ ] Fase 1: o fluxo inteiro no próprio celular.
+- [ ] Fase 1: no GitHub, trocar o endereço em *About* do repositório, que ainda é o antigo, e ver se *Issues* está ligado (a página de privacidade manda pedidos para lá).
+- [ ] Depois de publicar: recarregar uma página interna no endereço real e ver se os ícones aparecem.
+- [ ] Depois de publicar: em **Actions → Manter acordado**, desligar e religar a tarefa, para os avisos de falha chegarem no seu e-mail.

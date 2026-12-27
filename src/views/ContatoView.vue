@@ -184,7 +184,7 @@
                 <h4>Nossas Redes Sociais</h4>
                 <div class="social-buttons">
                   <a
-                    href="https://github.com/ldickmann"
+                    :href="GITHUB_URL"
                     target="_blank"
                     rel="noopener noreferrer"
                     class="social-btn github"
@@ -234,10 +234,6 @@
                   <i class="fas fa-directions" aria-hidden="true"></i>
                   Como Chegar
                 </a>
-                <a href="#" class="btn btn--outline map-link" @click.prevent="showNotImplemented">
-                  <i class="fas fa-street-view" aria-hidden="true"></i>
-                  Street View
-                </a>
               </div>
             </div>
           </div>
@@ -263,6 +259,7 @@
 <script setup>
 import { ref, reactive, nextTick } from 'vue'
 import { useNotificationStore } from '@/stores/notification'
+import { GITHUB_URL } from '@/config/links'
 import { validateContact, formatPhone } from '@/utils/validation'
 
 const notificationStore = useNotificationStore()
@@ -321,10 +318,6 @@ const focusFirstError = async () => {
   await nextTick()
   const first = fieldOrder.find((field) => errors.value[field])
   if (first) document.getElementById(first)?.focus()
-}
-
-const showNotImplemented = () => {
-  notificationStore.showWarning('Função não implementada')
 }
 
 const handleSubmit = async () => {

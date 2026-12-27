@@ -2,30 +2,6 @@ import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import cardImage from '@/assets/images/image-1-card.jpg'
 
-const teamData = [
-  {
-    id: 1,
-    name: 'João Silva',
-    role: 'Barbeiro Master',
-    photo: cardImage,
-    specialties: ['Cortes Clássicos', 'Barbas Tradicionais'],
-  },
-  {
-    id: 2,
-    name: 'Pedro Santos',
-    role: 'Barbeiro Sênior',
-    photo: cardImage,
-    specialties: ['Cortes Modernos', 'Design de Barba'],
-  },
-  {
-    id: 3,
-    name: 'Carlos Oliveira',
-    role: 'Barbeiro Especialista',
-    photo: cardImage,
-    specialties: ['Cortes Jovens', 'Estilos Contemporâneos'],
-  },
-]
-
 const testimonialsData = [
   {
     id: 1,
@@ -51,8 +27,7 @@ const testimonialsData = [
 ]
 
 export const useContentStore = defineStore('content', () => {
-  const teamMembers = ref(teamData)
   const testimonials = ref(testimonialsData)
 
-  return { teamMembers, testimonials }
+  return { testimonials }
 })

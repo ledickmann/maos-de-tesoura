@@ -1,0 +1,90 @@
+<template>
+  <BookingLayout :title="title" :subtitle="subtitle">
+    <LoadingSpinner v-if="loading" message="Buscando seu horário..." />
+
+    <ErrorMessage v-else-if="error" :message="error.message" @retry="load" />
+
+    <BookingSummary
+      v-else-if="booking"
+      :service="getService(booking.serviceId)"
+      :professional="getProfessional(booking.professionalId)"
+      :starts-at="booking.startsAt"
+      :name="booking.name"
+    />
+
+    <div v-else class="not-found">
+      <p>
+        Ele pode ter sido apagado, porque os horários somem depois de 7 dias, ou ter sido marcado em
+        outro aparelho.
+      </p>
+      <router-link to="/booking" class="btn btn--primary btn--lg">Agendar de novo</router-link>
+    </div>
+  </BookingLayout>
+</template>
+
+<script setup>
+import { computed, ref, shallowRef, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import BookingLayout from '@/components/BookingLayout.vue'
+import BookingSummary from '@/components/BookingSummary.vue'
+import ErrorMessage from '@/components/ErrorMessage.vue'
+import LoadingSpinner from '@/components/LoadingSpinner.vue'
+import { getProfessional, getService } from '@/data/catalog'
+import { getBooking } from '@/services/bookingApi'
+
+const route = useRoute()
+
+const booking = shallowRef(null)
+const error = shallowRef(null)
+const loading = ref(true)
+
+const title = computed(() => {
+  if (booking.value) return 'Horário marcado'
+  return loading.value || error.value ? 'Seu horário' : 'Horário não encontrado'
+})
+
+const subtitle = computed(() =>
+  booking.value ? 'Demonstração: não há atendimento de verdade' : '',
+)
+
+const load = async () => {
+  const { id } = route.params
+  // Saindo desta tela, a rota muda antes de ela sumir
+  if (!id) return
+
+  booking.value = null
+  error.value = null
+  loading.value = true
+
+  let found = null
+  let failure = null
+  try {
+    found = await getBooking(id)
+  } catch (reason) {
+    failure = reason
+  }
+
+  // A tela pode ter passado para outro agendamento enquanto a resposta não vinha
+  if (id !== route.params.id) return
+  booking.value = found
+  error.value = failure
+  loading.value = false
+}
+
+watch(() => route.params.id, load, { immediate: true })
+</script>
+
+<style scoped lang="scss">
+@use '@/assets/styles/scss/_variables.scss' as var;
+
+.not-found {
+  text-align: center;
+
+  p {
+    max-width: 480px;
+    margin: 1rem auto 2rem;
+    color: var.$text-muted;
+    line-height: 1.6;
+  }
+}
+</style>

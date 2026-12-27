@@ -1,0 +1,192 @@
+/**
+ * Único arquivo que fala com o Supabase. Quem chama recebe os dados prontos ou
+ * um BookingError, com o código do problema e o texto para a tela.
+ */
+
+import { INVALID_NAME_MESSAGE } from '@/utils/validation'
+
+const TIMEOUT_MS = 8000
+
+const OFFLINE_MESSAGE =
+  'A agenda está fora do ar agora. O resto do site continua funcionando. Tente de novo em alguns minutos.'
+
+const messages = {
+  SLOT_TAKEN: 'Alguém acabou de marcar esse horário. Escolha outro.',
+  INVALID_SLOT: 'Esse horário não está mais disponível. Escolha outro.',
+  INVALID_NAME: INVALID_NAME_MESSAGE,
+  LIMIT_REACHED:
+    'Esta demonstração permite 2 horários por pessoa. Eles são apagados em até 7 dias.',
+  RATE_LIMIT: 'Muita gente testando agora. Tente daqui a pouco',
+  ID_REUSED: OFFLINE_MESSAGE,
+  NO_SESSION: OFFLINE_MESSAGE,
+  OFFLINE: OFFLINE_MESSAGE,
+}
+
+export class BookingError extends Error {
+  constructor(code, cause) {
+    super(messages[code], { cause })
+    this.name = 'BookingError'
+    this.code = code
+  }
+}
+
+// As funções do banco mandam o código na mensagem do erro
+const toBookingError = (error, status = error.status) => {
+  if (error instanceof BookingError) return error
+  if (Object.hasOwn(messages, error.message)) return new BookingError(error.message, error)
+  if (status === 429) return new BookingError('RATE_LIMIT', error)
+  if (status === 401) return new BookingError('NO_SESSION', error)
+  return new BookingError('OFFLINE', error)
+}
+
+let clientPromise = null
+
+// O cliente só é baixado quando alguma tela da agenda precisa dele
+const getClient = () => {
+  clientPromise ??= import('@supabase/supabase-js')
+    .then(({ createClient }) =>
+      createClient(
+        import.meta.env.VITE_SUPABASE_URL,
+        import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+        {
+          // Sem renovação em segundo plano: a sessão é renovada quando for usada
+          auth: { autoRefreshToken: false, detectSessionInUrl: false },
+          // As chamadas de login não aceitam um signal: o limite delas é posto aqui
+          global: {
+            fetch: (input, init) =>
+              fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(TIMEOUT_MS) }),
+          },
+        },
+      ),
+    )
+    .catch((error) => {
+      clientPromise = null
+      throw error
+    })
+  return clientPromise
+}
+
+// O limite vale para a operação inteira: baixar o cliente, entrar e chamar o banco.
+// O signal cancela o pedido em andamento e impede que um próximo comece.
+const runOperation = async (work) => {
+  const controller = new AbortController()
+  let timer
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort()
+      reject(new BookingError('OFFLINE'))
+    }, TIMEOUT_MS)
+  })
+  try {
+    return await Promise.race([
+      getClient().then((client) => work(client, controller.signal)),
+      timeout,
+    ])
+  } catch (error) {
+    throw toBookingError(error)
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+const send = async (request) => {
+  const { data, error, status } = await request
+  if (error) throw toBookingError(error, status)
+  return data
+}
+
+const hasSession = async (client) => {
+  const { data, error } = await client.auth.getSession()
+  if (data.session) return true
+  // Só não há sessão se o servidor recusou a renovação. Se ele não respondeu, ela ainda pode valer.
+  const refused = !error || (error.status >= 400 && error.status < 500 && error.status !== 429)
+  if (!refused) throw toBookingError(error)
+  return false
+}
+
+const ensureSession = async (client) => {
+  if (await hasSession(client)) return
+  const { error } = await client.auth.signInAnonymously()
+  if (error) throw toBookingError(error)
+}
+
+// A limpeza de 7 dias apaga o usuário, mas a sessão continua no aparelho: larga
+// essa sessão e repete uma única vez.
+const withFreshSession = async (client, call) => {
+  try {
+    return await call()
+  } catch (error) {
+    if (error.code !== 'NO_SESSION') throw error
+    await client.auth.signOut({ scope: 'local' })
+    return call()
+  }
+}
+
+const toBooking = (row) => ({
+  id: row.id,
+  serviceId: row.service_id,
+  professionalId: row.professional_id,
+  startsAt: row.starts_at,
+  name: row.customer_name,
+})
+
+// Inícios livres dos próximos 7 dias, em ordem. Não cria usuário.
+export const getFreeSlots = (serviceId, professionalId) =>
+  runOperation((client, signal) =>
+    withFreshSession(client, () =>
+      send(
+        client
+          .rpc('get_free_slots', { p_service: serviceId, p_professional: professionalId })
+          .abortSignal(signal),
+      ),
+    ),
+  )
+
+// Agendamento deste aparelho, ou null. Sem sessão, nem pergunta ao banco.
+export const getBooking = (id) =>
+  runOperation(async (client, signal) => {
+    if (!(await hasSession(client))) return null
+    const { data, error, status } = await client
+      .from('bookings')
+      .select('id, service_id, professional_id, starts_at, customer_name')
+      .eq('id', id)
+      .maybeSingle()
+      .retry(false)
+      .abortSignal(signal)
+    // 22P02: o id do endereço não é um uuid. 401: a sessão não vale mais.
+    if (error?.code === '22P02' || status === 401) return null
+    if (error) throw toBookingError(error, status)
+    return data && toBooking(data)
+  })
+
+const sendBooking = ({ id, serviceId, professionalId, startsAt, name }) =>
+  runOperation((client, signal) =>
+    withFreshSession(client, async () => {
+      await ensureSession(client)
+      const row = await send(
+        client
+          .rpc('book', {
+            p_id: id,
+            p_service: serviceId,
+            p_professional: professionalId,
+            p_starts_at: startsAt,
+            p_name: name,
+          })
+          .abortSignal(signal),
+      )
+      return toBooking(row)
+    }),
+  )
+
+// Único lugar que cria o usuário anônimo. Repetir com o mesmo id não duplica.
+export const book = async (request) => {
+  try {
+    return await sendBooking(request)
+  } catch (error) {
+    if (error.code !== 'OFFLINE') throw error
+    // Pode ter gravado e só a resposta ter se perdido
+    const saved = await getBooking(request.id).catch(() => null)
+    if (saved) return saved
+    throw error
+  }
+}

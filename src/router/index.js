@@ -21,6 +21,12 @@ const router = createRouter({
       component: () => import('../views/BookingView.vue'),
     },
     {
+      path: '/booking/confirmacao/:id',
+      name: 'confirmacao',
+      meta: { title: 'Seu horário' },
+      component: () => import('../views/ConfirmacaoView.vue'),
+    },
+    {
       path: '/contato',
       name: 'contato',
       meta: { title: 'Contato' },
@@ -33,12 +39,28 @@ const router = createRouter({
       component: () => import('../views/AboutView.vue'),
     },
     {
+      path: '/privacidade',
+      name: 'privacidade',
+      meta: { title: 'Privacidade' },
+      component: () => import('../views/PrivacidadeView.vue'),
+    },
+    {
       path: '/:catchAll(.*)*',
       name: 'NotFound',
       meta: { title: 'Página não encontrada' },
       component: () => import('../views/NotFoundView.vue'),
     },
   ],
+  // Tocar no link da página atual (Home, logo) também passa por aqui
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) return savedPosition
+
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const behavior = to.path === from.path && !reduceMotion ? 'smooth' : 'auto'
+    // 100px: o destino não fica escondido atrás do header fixo
+    if (to.hash) return { el: to.hash, top: 100, behavior }
+    return { top: 0, behavior }
+  },
 })
 
 // Título da aba por rota (WCAG 2.4.2)

@@ -20,7 +20,7 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: 'dist',
+    outDir: process.env.DIST_DIR ?? 'dist',
     assetsDir: 'assets',
   },
 })

@@ -3,49 +3,36 @@
   <header :class="['header-floating', { scrolled }]">
     <nav class="toolbar">
       <div class="logo">
-        <a href="#" @click="navigateToSection('home')" class="nav-link-logo">
+        <router-link to="/" class="nav-link-logo" @click="closeMobileMenu">
           <span class="logo-line">Mãos de</span>
           <span class="logo-line highlight">Tesoura</span>
-        </a>
+        </router-link>
       </div>
       <div class="menu">
-        <template v-for="(item, index) in menuItems" :key="index">
-          <!-- Item com ação personalizada (Home) -->
-          <a
-            v-if="item.action"
-            href="#"
-            @click="item.action"
-            class="nav-link"
-            :class="{ 'router-link-active': $route.path === '/' }"
-          >
-            {{ item.label }}
-          </a>
-          <router-link v-else :to="item.to" class="nav-link">
-            {{ item.label }}
-          </router-link>
-        </template>
+        <router-link v-for="item in menuItems" :key="item.to" :to="item.to" class="nav-link">
+          {{ item.label }}
+        </router-link>
       </div>
       <div id="menu-mobile" class="mobile-menu" :class="{ active: mobileMenuOpen }">
-        <template v-for="(item, index) in menuItems" :key="`mobile-${index}`">
-          <a
-            v-if="item.action"
-            href="#"
-            @click="item.action"
-            class="mobile-nav-link"
-            :class="{ 'router-link-active': $route.path === '/' }"
-          >
-            {{ item.label }}
-          </a>
-          <router-link v-else :to="item.to" class="mobile-nav-link" @click="closeMobileMenu">
-            {{ item.label }}
-          </router-link>
-        </template>
-        <button @click="handleBooking" class="btn btn--primary mobile-btn-accent">
+        <router-link
+          v-for="item in menuItems"
+          :key="item.to"
+          :to="item.to"
+          class="mobile-nav-link"
+          @click="closeMobileMenu"
+        >
+          {{ item.label }}
+        </router-link>
+        <router-link
+          to="/booking"
+          class="btn btn--primary mobile-btn-accent"
+          @click="closeMobileMenu"
+        >
           Agendar Horário
-        </button>
+        </router-link>
       </div>
       <div class="action-button">
-        <button @click="handleBooking" class="btn btn--primary btn-accent">Agendar Horário</button>
+        <router-link to="/booking" class="btn btn--primary btn-accent">Agendar Horário</router-link>
       </div>
       <button
         ref="menuToggle"
@@ -65,13 +52,10 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { useNotificationStore } from '@/stores/notification'
+import { useRoute } from 'vue-router'
 
-const router = useRouter()
 const route = useRoute()
 
-const notificationStore = useNotificationStore()
 const scrollY = ref(0)
 const mobileMenuOpen = ref(false)
 const menuToggle = ref(null)
@@ -100,41 +84,6 @@ const onKeydown = (event) => {
 // Fecha o menu quando a rota muda (inclusive pelo botão voltar)
 watch(() => route.fullPath, closeMobileMenu)
 
-const handleBooking = () => {
-  router.push('/booking')
-  closeMobileMenu()
-}
-
-// Rolagem suave, exceto com prefers-reduced-motion
-const scrollBehavior = () =>
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
-
-// Navegação suave para seções da home
-const navigateToSection = (sectionId) => {
-  closeMobileMenu()
-
-  const doScroll = () => {
-    if (sectionId === 'home') {
-      window.scrollTo({ top: 0, behavior: scrollBehavior() })
-    } else {
-      const element = document.getElementById(sectionId)
-      if (element) {
-        const headerHeight = 100
-        const elementPosition = element.offsetTop - headerHeight
-        window.scrollTo({ top: elementPosition, behavior: scrollBehavior() })
-      }
-    }
-  }
-
-  if (router.currentRoute.value.path !== '/') {
-    router.push('/').then(() => {
-      setTimeout(doScroll, 100)
-    })
-  } else {
-    doScroll()
-  }
-}
-
 onMounted(() => {
   window.addEventListener('scroll', updateScroll)
   document.addEventListener('keydown', onKeydown)
@@ -146,7 +95,7 @@ onBeforeUnmount(() => {
 })
 
 const menuItems = [
-  { label: 'Home', action: () => navigateToSection('home') },
+  { label: 'Home', to: '/' },
   { label: 'Serviços', to: '/servicos' },
   { label: 'Sobre', to: '/about' },
   { label: 'Contato', to: '/contato' },

@@ -1,445 +1,281 @@
 <template>
-  <div class="booking-page">
-    <LoadingSpinner v-if="isLoading" message="Processando agendamento..." />
+  <BookingLayout
+    title="Agende seu Horário"
+    subtitle="Siga os passos abaixo para garantir o seu horário conosco."
+  >
+    <!-- Etapa 1: serviço -->
+    <section class="step" :inert="store.confirming">
+      <h2 id="etapa-servico">1. Escolha o Serviço</h2>
+      <div class="service-selection" role="group" aria-labelledby="etapa-servico">
+        <button
+          v-for="service in services"
+          :key="service.id"
+          type="button"
+          class="service-card"
+          :class="{ selected: store.service?.id === service.id }"
+          :aria-pressed="store.service?.id === service.id"
+          @click="chooseService(service)"
+        >
+          <span>
+            <span class="card-name">{{ service.name }}</span>
+            <span class="card-detail">{{ service.duration }} min</span>
+          </span>
+          <span class="service-price">{{ formatPrice(service.price) }}</span>
+        </button>
+      </div>
+    </section>
 
-    <ErrorMessage v-else-if="bookingError" :message="bookingError" @retry="resetBookingError" />
+    <!-- Etapa 2: barbeiro -->
+    <section v-if="store.service" ref="professionalStep" class="step" :inert="store.confirming">
+      <h2 id="etapa-barbeiro">2. Escolha o Barbeiro</h2>
+      <div class="professional-selection" role="group" aria-labelledby="etapa-barbeiro">
+        <button
+          v-for="professional in store.availableProfessionals"
+          :key="professional.id"
+          type="button"
+          class="professional-card"
+          :class="{ selected: store.professional?.id === professional.id }"
+          :aria-pressed="store.professional?.id === professional.id"
+          @click="chooseProfessional(professional)"
+        >
+          <span class="card-name">{{ professional.name }}</span>
+          <span class="card-detail">{{ professional.role }}</span>
+        </button>
+      </div>
+    </section>
 
-    <div v-else class="booking-container">
-      <h1>Agende seu Horário</h1>
-      <p class="subtitle">Siga os passos abaixo para garantir o seu horário conosco.</p>
+    <!-- Etapa 3: dia e hora -->
+    <section
+      v-if="store.professional"
+      ref="timeStep"
+      class="step"
+      :inert="store.confirming"
+      aria-labelledby="etapa-hora"
+      tabindex="-1"
+    >
+      <h2 id="etapa-hora">3. Escolha o Dia e a Hora</h2>
 
-      <div v-if="bookingStore.selectedService" class="booking-flow">
-        <!-- Etapa 1: Resumo do Serviço -->
-        <div class="step">
-          <h2>1. Serviço Selecionado</h2>
-          <div class="service-summary">
-            <div>
-              <h3>{{ bookingStore.selectedService.name }}</h3>
-              <p class="service-description">{{ bookingStore.selectedService.description }}</p>
-              <p class="service-duration">
-                Duração: {{ bookingStore.selectedService.duration }} min
-              </p>
-            </div>
-            <p class="service-price">{{ formatPrice(bookingStore.selectedService.price) }}</p>
-          </div>
-        </div>
+      <p v-if="slotNotice" class="step-notice" role="alert">{{ slotNotice }}</p>
 
-        <!-- Etapa 2: Seleção de Profissional -->
-        <div class="step">
-          <h2 id="etapa-profissional">2. Escolha o Profissional</h2>
-          <div
-            class="professional-selection"
-            role="group"
-            aria-labelledby="etapa-profissional"
-            :aria-describedby="errors.professional ? 'professional-error' : undefined"
+      <LoadingSpinner v-if="store.loadingSlots" message="Buscando os horários livres..." />
+
+      <ErrorMessage
+        v-else-if="store.slotsError"
+        :message="store.slotsError.message"
+        @retry="store.loadSlots"
+      />
+
+      <p v-else-if="!store.day" class="no-times">
+        Todos os horários deste barbeiro estão ocupados. Escolha outro ou volte amanhã.
+      </p>
+
+      <template v-else>
+        <h3 id="escolha-dia" class="form-label">Dia</h3>
+        <div class="day-selection" role="group" aria-labelledby="escolha-dia">
+          <button
+            v-for="{ value, slots } in store.days"
+            :key="value"
+            type="button"
+            class="time-slot"
+            :class="{ selected: store.day === value }"
+            :aria-pressed="store.day === value"
+            :disabled="slots.length === 0"
+            @click="store.selectDay(value)"
           >
-            <button
-              v-for="pro in availableProfessionals"
-              :key="pro.id"
-              type="button"
-              class="professional-card"
-              :class="{
-                selected: bookingStore.selectedProfessional?.id === pro.id,
-                error: errors.professional,
-              }"
-              :aria-pressed="bookingStore.selectedProfessional?.id === pro.id"
-              @click="selectProfessional(pro)"
-            >
-              <span v-if="pro.avatar" class="pro-avatar">
-                <img :src="pro.avatar" alt="" width="60" height="60" loading="lazy" />
-              </span>
-              <span class="pro-name">{{ pro.name }}</span>
-            </button>
-          </div>
-          <div v-if="errors.professional" id="professional-error" class="form-error" role="alert">
-            {{ errors.professional }}
-          </div>
-        </div>
-
-        <!-- Etapa 3: Seleção de Data e Hora -->
-        <div v-if="bookingStore.selectedProfessional" class="step">
-          <h2>3. Escolha a Data e Hora</h2>
-
-          <div class="date-section">
-            <label for="booking-date" class="form-label">Data</label>
-            <input
-              id="booking-date"
-              type="date"
-              v-model="selectedDate"
-              @change="onDateChange"
-              class="form-input"
-              :class="{ error: errors.date }"
-              :aria-invalid="!!errors.date"
-              :aria-describedby="errors.date ? 'date-error' : undefined"
-              :min="minDate"
-            />
-            <div v-if="errors.date" id="date-error" class="form-error" role="alert">
-              {{ errors.date }}
-            </div>
-          </div>
-
-          <div v-if="selectedDate" class="time-section">
-            <span id="horario-label" class="form-label">Horário disponível</span>
-            <div
-              class="time-selection"
-              role="group"
-              aria-labelledby="horario-label"
-              :aria-describedby="errors.time ? 'time-error' : undefined"
-            >
-              <button
-                v-for="time in getAvailableTimesForSelectedDate()"
-                :key="time"
-                type="button"
-                class="time-slot"
-                :class="{
-                  selected: bookingStore.selectedTime === time,
-                  error: errors.time,
-                }"
-                :aria-pressed="bookingStore.selectedTime === time"
-                @click="selectTime(time)"
-              >
-                {{ time }}
-              </button>
-            </div>
-            <div v-if="errors.time" id="time-error" class="form-error" role="alert">
-              {{ errors.time }}
-            </div>
-            <div v-if="getAvailableTimesForSelectedDate().length === 0" class="no-times">
-              Não há horários disponíveis para esta data.
-            </div>
-          </div>
-        </div>
-
-        <!-- Etapa 4: Dados do Cliente -->
-        <div v-if="bookingStore.selectedTime" class="step">
-          <h2>4. Seus Dados</h2>
-          <form @submit.prevent="validateAndConfirm" class="client-form">
-            <div class="form-group">
-              <label for="client-name" class="form-label">Nome Completo</label>
-              <input
-                id="client-name"
-                type="text"
-                v-model="bookingStore.clientName"
-                class="form-input"
-                :class="{ error: errors.clientName }"
-                :aria-invalid="!!errors.clientName"
-                :aria-describedby="errors.clientName ? 'client-name-error' : undefined"
-                placeholder="Digite seu nome completo"
-              />
-              <div v-if="errors.clientName" id="client-name-error" class="form-error" role="alert">
-                {{ errors.clientName }}
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label for="client-phone" class="form-label">Telefone</label>
-              <input
-                id="client-phone"
-                type="tel"
-                v-model="bookingStore.clientPhone"
-                @input="formatPhoneInput"
-                class="form-input"
-                :class="{ error: errors.clientPhone }"
-                :aria-invalid="!!errors.clientPhone"
-                :aria-describedby="errors.clientPhone ? 'client-phone-error' : undefined"
-                placeholder="(11) 99999-9999"
-                maxlength="15"
-              />
-              <div
-                v-if="errors.clientPhone"
-                id="client-phone-error"
-                class="form-error"
-                role="alert"
-              >
-                {{ errors.clientPhone }}
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label for="client-email" class="form-label">Email</label>
-              <input
-                id="client-email"
-                type="email"
-                v-model="bookingStore.clientEmail"
-                class="form-input"
-                :class="{ error: errors.clientEmail }"
-                :aria-invalid="!!errors.clientEmail"
-                :aria-describedby="errors.clientEmail ? 'client-email-error' : undefined"
-                placeholder="seu.email@exemplo.com"
-              />
-              <div
-                v-if="errors.clientEmail"
-                id="client-email-error"
-                class="form-error"
-                role="alert"
-              >
-                {{ errors.clientEmail }}
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label for="client-notes" class="form-label">Observações (opcional)</label>
-              <textarea
-                id="client-notes"
-                v-model="bookingStore.clientNotes"
-                class="form-textarea"
-                placeholder="Alguma preferência ou observação especial?"
-                rows="3"
-              ></textarea>
-            </div>
-          </form>
-        </div>
-
-        <!-- Etapa 5: Confirmação -->
-        <div v-if="bookingStore.isComplete" class="step">
-          <h2>5. Confirmação</h2>
-          <div class="confirmation-summary">
-            <h3>Resumo do Agendamento</h3>
-            <div class="summary-grid">
-              <div class="summary-item">
-                <strong>Serviço:</strong>
-                <span>{{ bookingStore.selectedService.name }}</span>
-              </div>
-              <div class="summary-item">
-                <strong>Profissional:</strong>
-                <span>{{ bookingStore.selectedProfessional.name }}</span>
-              </div>
-              <div class="summary-item">
-                <strong>Data:</strong>
-                <span>{{ formatDate(bookingStore.selectedDate) }}</span>
-              </div>
-              <div class="summary-item">
-                <strong>Horário:</strong>
-                <span>{{ bookingStore.selectedTime }}</span>
-              </div>
-              <div class="summary-item">
-                <strong>Duração:</strong>
-                <span>{{ bookingStore.selectedService.duration }} minutos</span>
-              </div>
-              <div class="summary-item">
-                <strong>Cliente:</strong>
-                <span>{{ bookingStore.clientName }}</span>
-              </div>
-              <div class="summary-item">
-                <strong>Telefone:</strong>
-                <span>{{ bookingStore.clientPhone }}</span>
-              </div>
-              <div class="summary-item total">
-                <strong>Total:</strong>
-                <span>{{ formatPrice(bookingStore.selectedService.price) }}</span>
-              </div>
-            </div>
-          </div>
-          <button @click="confirmBooking" class="confirm-button" :disabled="isLoading">
-            <i class="fas fa-check" aria-hidden="true"></i>
-            Confirmar Agendamento
+            {{ formatDayShort(value) }}
+            <span v-if="slots.length === 0" class="day-status">
+              {{ weekday(value) === 0 ? 'Fechado' : 'Sem vaga' }}
+            </span>
           </button>
         </div>
-      </div>
 
-      <div v-else class="no-service">
-        <div class="no-service-content">
-          <i class="fas fa-calendar-times" aria-hidden="true"></i>
-          <h2>Nenhum serviço selecionado</h2>
-          <p>Para fazer um agendamento, você precisa primeiro escolher um serviço.</p>
-          <router-link to="/servicos" class="btn btn--primary empty-btn">
-            <i class="fas fa-cut" aria-hidden="true"></i>
-            Ver Serviços Disponíveis
-          </router-link>
+        <h3 id="escolha-hora" class="form-label">Horários livres: {{ formatDay(store.day) }}</h3>
+        <div class="time-selection" role="group" aria-labelledby="escolha-hora">
+          <button
+            v-for="slot in store.daySlots"
+            :key="slot"
+            type="button"
+            class="time-slot"
+            :class="{ selected: store.startsAt === slot }"
+            :aria-pressed="store.startsAt === slot"
+            @click="chooseTime(slot)"
+          >
+            {{ localTime(slot) }}
+          </button>
         </div>
-      </div>
-    </div>
-  </div>
+      </template>
+    </section>
+
+    <!-- Etapa 4: nome e confirmação -->
+    <section v-if="store.startsAt" ref="nameStep" class="step">
+      <h2>4. Confirme com seu Nome</h2>
+      <BookingSummary
+        :service="store.service"
+        :professional="store.professional"
+        :starts-at="store.startsAt"
+      />
+
+      <form novalidate @submit.prevent="submit">
+        <label for="customer-name" class="form-label">Seu nome</label>
+        <input
+          id="customer-name"
+          ref="nameInput"
+          v-model="store.name"
+          type="text"
+          class="form-input"
+          :class="{ error: nameError }"
+          autocomplete="given-name"
+          :readonly="store.confirming"
+          :aria-invalid="Boolean(nameError)"
+          :aria-describedby="nameError ? 'nome-erro aviso-demonstracao' : 'aviso-demonstracao'"
+          @input="invalidName = ''"
+        />
+        <p v-if="nameError" id="nome-erro" class="form-error">{{ nameError }}</p>
+
+        <p id="aviso-demonstracao" class="demo-notice">
+          Isto é uma demonstração. Pode usar um nome inventado. O nome e o horário são apagados em 7
+          dias. <router-link to="/privacidade">Como cuidamos dos seus dados</router-link>
+        </p>
+
+        <ErrorMessage
+          v-if="failure && failure.code !== 'LIMIT_REACHED'"
+          :message="failure.message"
+          @retry="submit"
+        />
+        <template v-else>
+          <p v-if="failure" class="step-notice" role="alert">{{ failure.message }}</p>
+          <button
+            type="submit"
+            class="btn btn--primary btn--lg confirm-button"
+            :aria-disabled="store.confirming"
+          >
+            <i class="fas fa-check" aria-hidden="true"></i>
+            {{ store.confirming ? 'Confirmando...' : 'Confirmar agendamento' }}
+          </button>
+        </template>
+        <p class="sr-only" role="status">{{ store.confirming ? 'Confirmando seu horário' : '' }}</p>
+      </form>
+    </section>
+  </BookingLayout>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import { storeToRefs } from 'pinia'
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import BookingLayout from '@/components/BookingLayout.vue'
+import BookingSummary from '@/components/BookingSummary.vue'
+import ErrorMessage from '@/components/ErrorMessage.vue'
+import LoadingSpinner from '@/components/LoadingSpinner.vue'
+import { getService, services } from '@/data/catalog'
 import { useBookingStore } from '@/stores/booking'
 import { useNotificationStore } from '@/stores/notification'
-import { useRouter } from 'vue-router'
-import { validateBooking, formatPhone } from '@/utils/validation'
-import LoadingSpinner from '@/components/LoadingSpinner.vue'
-import ErrorMessage from '@/components/ErrorMessage.vue'
+import { formatDay, formatDayShort, localTime, weekday } from '@/utils/dates'
 import { formatPrice } from '@/utils/format'
+import { validateBooking } from '@/utils/validation'
 
-const bookingStore = useBookingStore()
+const store = useBookingStore()
 const notificationStore = useNotificationStore()
+const route = useRoute()
 const router = useRouter()
 
-// Estados locais
-const isLoading = ref(false)
-const bookingError = ref(null)
-const selectedDate = ref('')
-const errors = ref({})
+const professionalStep = ref(null)
+const timeStep = ref(null)
+const nameStep = ref(null)
+const nameInput = ref(null)
+const invalidName = ref('')
 
-// Computadas
-const minDate = computed(() => {
-  const today = new Date()
-  return today.toISOString().split('T')[0]
-})
+// Cada erro da confirmação aparece onde a pessoa resolve: horário, nome ou botão
+const confirmErrorFor = (...codes) =>
+  codes.includes(store.confirmError?.code) ? store.confirmError.message : ''
 
-const availableProfessionals = computed(() => {
-  if (!bookingStore.selectedService) return []
-  return bookingStore.getAvailableProfessionals(bookingStore.selectedService.id)
-})
+const slotNotice = computed(() => confirmErrorFor('SLOT_TAKEN', 'INVALID_SLOT'))
+const nameError = computed(() => invalidName.value || confirmErrorFor('INVALID_NAME'))
+const failure = computed(() => (slotNotice.value || nameError.value ? null : store.confirmError))
 
-// Métodos
-const selectProfessional = (professional) => {
-  bookingStore.setProfessional(professional)
-  // Reset date/time if professional changes
-  selectedDate.value = ''
-  bookingStore.setDate(null)
-  bookingStore.setTime(null)
+const matches = (query) => window.matchMedia(query).matches
 
-  // Clear professional error
-  if (errors.value.professional) {
-    delete errors.value.professional
-  }
-}
-
-const onDateChange = () => {
-  bookingStore.setDate(selectedDate.value)
-  // Reset time if date changes
-  bookingStore.setTime(null)
-
-  // Clear date error
-  if (errors.value.date) {
-    delete errors.value.date
-  }
-}
-
-const selectTime = (time) => {
-  bookingStore.setTime(time)
-
-  // Clear time error
-  if (errors.value.time) {
-    delete errors.value.time
-  }
-}
-
-const getAvailableTimesForSelectedDate = () => {
-  if (!selectedDate.value || !bookingStore.selectedProfessional) return []
-  return bookingStore.getAvailableSlots(bookingStore.selectedProfessional.id, selectedDate.value)
-}
-
-const formatPhoneInput = (event) => {
-  const value = event.target.value
-  const formatted = formatPhone(value)
-  bookingStore.clientPhone = formatted
-
-  // Clear phone error while typing
-  if (errors.value.clientPhone && formatted.length > 10) {
-    delete errors.value.clientPhone
-  }
-}
-
-const formatDate = (dateString) => {
-  if (!dateString) return ''
-  const date = new Date(dateString + 'T00:00:00')
-  return date.toLocaleDateString('pt-BR', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
+// Só rola: o foco continua onde a pessoa está
+const scrollToStep = async (step) => {
+  await nextTick()
+  step.value?.scrollIntoView({
+    behavior: matches('(prefers-reduced-motion: reduce)') ? 'auto' : 'smooth',
   })
 }
 
-const validateAndConfirm = () => {
-  const validation = validateBooking(bookingStore.bookingData)
-
-  if (!validation.isValid) {
-    errors.value = validation.errors
-    notificationStore.showError('Por favor, corrija os erros no formulário')
-    return
-  }
-
-  errors.value = {}
-  confirmBooking()
+// No celular, a próxima etapa nasce fora da tela
+const showNextStep = (step) => {
+  if (matches('(max-width: 768px)')) scrollToStep(step)
 }
 
-const confirmBooking = async () => {
-  try {
-    isLoading.value = true
-
-    // Simular chamada à API
-    await new Promise((resolve) => setTimeout(resolve, 2000))
-
-    // Mostrar sucesso
-    notificationStore.showSuccess(
-      `Agendamento confirmado para ${formatDate(bookingStore.selectedDate)} às ${bookingStore.selectedTime}!`,
-      { duration: 8000 },
-    )
-
-    // Reset e redirect
-    bookingStore.resetBooking()
-    router.push('/')
-  } catch (error) {
-    notificationStore.showError('Erro ao confirmar agendamento. Tente novamente.')
-    bookingError.value = 'Ocorreu um erro ao confirmar seu agendamento. Por favor, tente novamente.'
-    console.error('Booking error:', error)
-  } finally {
-    isLoading.value = false
-  }
+const chooseService = (service) => {
+  store.selectService(service)
+  showNextStep(professionalStep)
 }
 
-const resetBookingError = () => {
-  bookingError.value = null
+const chooseProfessional = (professional) => {
+  store.selectProfessional(professional)
+  showNextStep(timeStep)
 }
 
-// Capturar erros de módulos não encontrados
-window.addEventListener(
-  'error',
-  (event) => {
-    if (event.message && event.message.includes('Failed to fetch dynamically imported module')) {
-      bookingError.value =
-        'Não foi possível carregar alguns recursos da página. Por favor, tente novamente mais tarde.'
-      notificationStore.showError('Erro ao carregar módulos da aplicação')
+const chooseTime = (slot) => {
+  store.startsAt = slot
+  showNextStep(nameStep)
+}
+
+const focusName = async () => {
+  await nextTick()
+  nameInput.value?.focus()
+}
+
+const submit = async () => {
+  if (store.confirming) return
+
+  const { errors } = validateBooking({ name: store.name })
+  invalidName.value = errors.name ?? ''
+  if (invalidName.value) return focusName()
+
+  await store.confirm((id) => {
+    // Com a rede lenta, a pessoa pode ter ido a outra página: não a tira de lá
+    if (router.currentRoute.value.name !== 'booking') {
+      notificationStore.showSuccess('Horário marcado.')
+      return
     }
-  },
-  true,
-)
+    return router.push({ name: 'confirmacao', params: { id } })
+  })
+
+  if (nameError.value) return focusName()
+  if (slotNotice.value) {
+    // A etapa 4 sumiu, e o foco estava nela
+    await nextTick()
+    timeStep.value?.focus({ preventScroll: true })
+    scrollToStep(timeStep)
+  }
+}
+
+const applyServiceFromLink = ({ query }) => {
+  const service = getService(query.servico)
+  if (service) store.selectService(service)
+}
+
+// Voltando a esta tela pelo navegador, vale o que a pessoa já tinha escolhido, e não o link
+const cameBack = Boolean(window.history.state?.forward)
+if (!cameBack || !store.service) applyServiceFromLink(route)
+
+// Com a tela aberta, os links do rodapé só trocam a query. O afterEach também
+// avisa quando ela não muda, e um watch não avisaria.
+const stopFollowingLinks = router.afterEach((to) => {
+  if (to.name === 'booking') applyServiceFromLink(to)
+})
+onBeforeUnmount(stopFollowingLinks)
+
+// Os horários guardados podem ter mudado desde a última visita
+if (store.professional && !store.loadingSlots) store.loadSlots()
 </script>
 
 <style scoped lang="scss">
+@use 'sass:color';
 @use '@/assets/styles/scss/_variables.scss' as var;
 @use '@/assets/styles/scss/_mixins.scss' as mx;
-
-// O topo compensa exatamente a altura do header
-.booking-page {
-  padding: var.$header-height 2rem 2rem;
-  background-color: var.$bg-light;
-  min-height: 100vh;
-  font-family: var.$font-family-tertiary;
-
-  @include mx.down(var.$bp-lg) {
-    padding-top: var.$header-height-mobile;
-  }
-}
-
-.booking-container {
-  max-width: 900px;
-  margin: 0 auto;
-  background: var.$accent-light;
-  padding: 2rem;
-  border-radius: var.$radius-lg;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-}
-
-h1 {
-  text-align: center;
-  font-family: var.$font-family-secondary;
-  font-size: 2.5rem;
-  color: var.$text-primary;
-  margin-bottom: 0.5rem;
-}
-
-.subtitle {
-  text-align: center;
-  color: var.$text-gray;
-  margin-bottom: 3rem;
-  font-size: 1.1rem;
-}
 
 .step {
   margin-bottom: 2.5rem;
@@ -447,6 +283,21 @@ h1 {
   background: var.$bg-subtle;
   border-radius: var.$radius-md;
   border-left: 4px solid var.$secondary;
+  // A rolagem para a etapa não a deixa atrás do header fixo
+  scroll-margin-top: calc(#{var.$header-height} + 1rem);
+
+  @include mx.down(var.$bp-lg) {
+    scroll-margin-top: calc(#{var.$header-height-mobile} + 1rem);
+  }
+
+  @include mx.down(var.$bp-md) {
+    padding: 1rem;
+    margin-bottom: 2rem;
+  }
+
+  &:last-child {
+    margin-bottom: 0;
+  }
 }
 
 .step h2 {
@@ -454,53 +305,27 @@ h1 {
   font-size: 1.4rem;
   color: var.$text-primary;
   margin-bottom: 1rem;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
 }
 
-.service-summary {
-  background: var.$secondary-tint-2;
-  padding: 1.5rem;
-  border-radius: var.$radius-md;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  border: 1px solid var.$secondary-border-light;
-}
-
-.service-summary h3 {
-  font-size: 1.3rem;
-  color: var.$text-primary;
-  margin: 0 0 0.5rem 0;
-}
-
-.service-description {
-  color: var.$text-gray;
-  margin: 0.25rem 0;
-  font-size: 0.9rem;
-}
-
-.service-duration {
-  color: var.$text-gray;
-  font-size: 0.85rem;
-  margin: 0.25rem 0;
-}
-
-.service-price {
-  font-size: 1.5rem;
-  font-weight: bold;
-  color: var.$secondary;
-  margin: 0;
-  text-align: right;
-}
-
+.service-selection,
 .professional-selection {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 1rem;
+
+  @include mx.down(var.$bp-md) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
 }
 
+.service-selection {
+  @include mx.up(var.$bp-md) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.service-card,
 .professional-card {
   width: 100%;
   padding: 1.5rem;
@@ -509,16 +334,13 @@ h1 {
   text-align: center;
   cursor: pointer;
   transition:
-    transform var.$duration-base var.$ease,
     box-shadow var.$duration-base var.$ease,
     border-color var.$duration-base var.$ease,
-    background-color var.$duration-base var.$ease,
-    color var.$duration-base var.$ease;
+    background-color var.$duration-base var.$ease;
   background: var.$accent-light;
-  color: inherit;
+  color: var.$text-primary;
 
   &:hover {
-    transform: translateY(-3px);
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
     border-color: var.$secondary;
   }
@@ -527,237 +349,141 @@ h1 {
   &.selected {
     border-color: var.$secondary;
     background-color: var.$secondary;
-    color: var.$btn-primary-text;
-    transform: translateY(-3px);
     box-shadow: 0 6px 20px rgba(var.$secondary, 0.3);
   }
 
-  &.error {
-    border-color: var.$danger;
+  @include mx.down(var.$bp-md) {
+    padding: 1rem;
   }
 }
 
-.pro-avatar {
-  display: block;
-  width: 60px;
-  height: 60px;
-  margin: 0 auto 1rem;
-  border-radius: 50%;
-  overflow: hidden;
-  background: var.$bg-muted;
-
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
+.service-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  text-align: left;
 }
 
-.pro-name {
+.card-name {
   display: block;
-  margin: 0;
   font-size: 1.1rem;
   font-weight: 600;
 }
 
-.date-section,
-.time-section {
-  margin-bottom: 1.5rem;
+.card-detail {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.9rem;
 }
 
+.service-price {
+  font-size: 1.2rem;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.day-selection,
 .time-selection {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
   gap: 0.8rem;
-  margin-top: 1rem;
+
+  @include mx.down(var.$bp-md) {
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  }
+}
+
+.day-selection {
+  margin-bottom: 1.5rem;
 }
 
 .time-slot {
-  padding: 0.8rem;
+  min-height: 48px;
+  padding: 0.5rem;
   border: 2px solid var.$border-input;
   border-radius: 6px;
   background: transparent;
-  color: inherit;
+  color: var.$text-primary;
   text-align: center;
   cursor: pointer;
   transition:
     border-color var.$duration-fast var.$ease,
-    background-color var.$duration-fast var.$ease,
-    color var.$duration-fast var.$ease;
+    background-color var.$duration-fast var.$ease;
   font-weight: 500;
 
-  &:hover {
+  &:hover:not(:disabled) {
     border-color: var.$secondary;
     background: var.$secondary-tint;
   }
 
   // Texto escuro sobre o laranja: 6,26:1
-  &.selected {
+  &.selected,
+  &.selected:hover:not(:disabled) {
     background-color: var.$secondary;
-    color: var.$btn-primary-text;
     border-color: var.$secondary;
   }
 
-  &.error {
-    border-color: var.$danger;
+  // Sem opacidade, para o texto continuar legível (5,46:1)
+  &:disabled {
+    border: 2px dashed var.$border-color;
+    background: var.$bg-muted;
+    color: var.$text-muted;
+    cursor: not-allowed;
   }
 }
 
-.client-form {
-  display: grid;
-  gap: 1.5rem;
+// 'Qua 30/12' cabe em uma linha nas três colunas do celular
+.day-selection .time-slot {
+  @include mx.down(var.$bp-md) {
+    padding-inline: 0.2rem;
+    font-size: 0.9rem;
+  }
 }
 
-.form-group {
-  display: flex;
-  flex-direction: column;
+.day-status {
+  display: block;
+  font-size: 0.8rem;
 }
 
-.confirmation-summary {
-  background: linear-gradient(135deg, var.$success-bg 0%, var.$success-bg-2 100%);
-  border: 1px solid var.$success-border;
-  border-radius: var.$radius-md;
-  padding: 2rem;
-  margin-bottom: 1.5rem;
+.step-notice,
+.no-times {
+  padding: 1rem;
+  border-radius: 6px;
+  color: var.$text-strong;
+  line-height: 1.5;
 }
 
-.confirmation-summary h3 {
-  color: var.$success-text;
-  margin-bottom: 1.5rem;
-  font-size: 1.3rem;
+.step-notice {
+  margin-bottom: 1rem;
+  border-left: 4px solid var.$danger;
+  background: var.$secondary-tint-2;
+  font-weight: 600;
 }
 
-.summary-grid {
-  display: grid;
-  gap: 0.8rem;
+.no-times {
+  background: var.$bg-light;
 }
 
-.summary-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var.$info-light;
+// Mais escuro que $danger, que dá só 4,34:1 sobre o fundo da etapa
+.form-error {
+  color: color.adjust(var.$danger, $lightness: -10%);
+}
 
-  &.total {
-    border-bottom: none;
-    border-top: 2px solid var.$success;
-    padding-top: 1rem;
-    margin-top: 0.5rem;
-    font-size: 1.1rem;
+.demo-notice {
+  margin: 1rem 0 1.5rem;
+  color: var.$text-muted;
+  font-size: 0.95rem;
+  line-height: 1.5;
 
-    span {
-      color: var.$success;
-      font-weight: bold;
-      font-size: 1.2rem;
-    }
+  a {
+    color: var.$text-primary;
+    font-weight: 600;
   }
 }
 
 .confirm-button {
   width: 100%;
-  padding: 1rem 2rem;
-  font-size: 1.2rem;
-  font-weight: bold;
-  color: var.$accent-light;
-  background: linear-gradient(135deg, var.$success 0%, var.$success-light 100%);
-  border: none;
-  border-radius: var.$radius-md;
-  cursor: pointer;
-  transition: box-shadow var.$duration-base var.$ease;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-
-  &:hover:not(:disabled) {
-    background: linear-gradient(135deg, var.$success-hover 0%, var.$success-dark 100%);
-    box-shadow: 0 4px 15px rgba(var.$success, 0.3);
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-}
-
-.no-service {
-  text-align: center;
-  padding: 3rem 2rem;
-}
-
-.no-service-content {
-  max-width: 400px;
-  margin: 0 auto;
-}
-
-.no-service-content i {
-  font-size: 4rem;
-  color: var.$secondary;
-  margin-bottom: 1rem;
-}
-
-.no-service-content h2 {
-  color: var.$text-strong;
-  margin-bottom: 1rem;
-}
-
-.no-service-content p {
-  color: var.$text-soft;
-  margin-bottom: 2rem;
-  line-height: 1.6;
-}
-
-.empty-btn {
-  padding: 1rem 2rem;
-}
-
-.no-times {
-  text-align: center;
-  color: var.$text-soft;
-  font-style: italic;
-  padding: 1rem;
-  background: var.$bg-light;
-  border-radius: 6px;
-  margin-top: 1rem;
-}
-
-@media (max-width: 768px) {
-  .booking-page {
-    padding: var.$header-height-mobile 1rem 1rem;
-  }
-
-  .booking-container {
-    padding: 1.5rem;
-  }
-
-  h1 {
-    font-size: 2rem;
-  }
-
-  .step {
-    padding: 1rem;
-    margin-bottom: 2rem;
-  }
-
-  .service-summary {
-    flex-direction: column;
-    text-align: center;
-    gap: 1rem;
-  }
-
-  .professional-selection {
-    grid-template-columns: 1fr;
-  }
-
-  .time-selection {
-    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
-  }
-
-  .summary-item {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.25rem;
-  }
+  padding-inline: 1rem;
 }
 </style>
